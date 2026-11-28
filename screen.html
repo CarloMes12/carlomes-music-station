@@ -29,13 +29,31 @@ body{background:radial-gradient(ellipse at 8% 18%,#2b5c704f,transparent 48%),rad
 .screen .dedication-quote{margin:0!important;line-height:1.22!important}
 .screen .dedication-heading{letter-spacing:.035em!important;line-height:1.15}
 .screen .dedication-signature{line-height:1.15}
+</style><style>
+.screen .cover-stage .dedication-panel{height:auto;aspect-ratio:1/1;align-self:center;isolation:isolate;display:flex;align-items:stretch;justify-content:stretch;padding:clamp(12px,1.2vw,22px)!important}
+.screen .dedication-panel.hidden{display:none!important}
+.screen .dedication-glow{inset:0!important}
+.screen .dedication-content{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(8px,1vh,16px)!important}
+.screen .dedication-heading{font-size:clamp(12px,1.1vw,19px);letter-spacing:.035em!important}
+.screen .dedication-signature{font-size:clamp(16px,1.5vw,26px)}
+.screen .dedication-quote{display:block;align-content:center;min-height:0;overflow:hidden;line-height:1.2!important;font-size:clamp(20px,2.6vw,48px);font-weight:650}
 </style></head><body><main class="screen"><header class="row between"><div class="brand"><span class="mark">♫</span><span>Carlo.Mes<small>MUSIC STATION</small></span></div><div class="screen-slogan">La tua musica. Le tue dediche. La tua serata.</div><div class="screen-header-end"><span id="offline" class="chip hidden" role="status">Regia non collegata</span><time id="clock" class="screen-clock">--:--:--</time></div></header><section class="screen-main"><div class="screen-now"><div class="cover-stage"><img id="cover" draggable="false" class="cover-screen" src="logo.svg?v=blue2" alt="Copertina della canzone"><div id="requestCard" class="request-card hidden"><span class="eyebrow">RICHIESTA DA</span><strong id="requester"></strong></div><section class="dedication-panel hidden" id="dedicationPanel" aria-live="polite" aria-label="Dedica speciale"><div class="dedication-glow"></div><div class="dedication-content"><div class="dedication-heading"><span class="dedication-heart">♥</span> UNA DEDICA SPECIALE</div><blockquote id="dedicationText" class="dedication-quote"></blockquote><div class="dedication-signature" id="dedicationFrom"></div></div></section></div><div><span class="eyebrow" id="playingLabel">ORA IN RIPRODUZIONE</span><h1 class="screen-title" id="title">La tua serata, la tua musica</h1><div id="artist" class="muted">In attesa della prossima canzone</div></div><div style="width:min(100%,560px)"><div class="progress"><div id="bar"></div></div><div class="row between muted tiny" style="padding-top:9px"><span id="elapsed">0:00</span><span id="duration">0:00</span></div></div></div><div class="screen-right"><div class="card screen-top"><div><h2 class="section-title" style="margin-bottom:5px">Scegli la prossima canzone!</h2><p class="muted" style="margin:0">Scansiona il QR e invia la tua richiesta con una dedica.</p><div class="queue-pill"><strong id="countSongs">0</strong><span>Canzoni in coda</span></div></div><div id="qrcode" class="qr"></div></div><div class="card screen-list" id="queuePanel"><div class="eyebrow">PROSSIME RICHIESTE</div><div id="queue" style="margin-top:10px"><p class="muted">In attesa delle richieste...</p></div></div></div></section></main><script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="common.js"></script><script>
 new QRCode($('qrcode'),{text:CONFIG.siteBase,width:360,height:360,colorDark:'#101418',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});let lastPlayback=null;let rows=[];let refreshing=false;let lastGoodRead=0;let lastHeartbeat=0;let connected=false;
 function renderQueue(){$('countSongs').textContent=rows.length;$('queue').replaceChildren();if(!rows.length){$('queue').innerHTML='<p class="muted">La coda è vuota. Scansiona il QR e scegli la musica!</p>';return}rows.slice(0,5).forEach((r,i)=>{const line=document.createElement('div');line.className='queue-line';for(const val of [String(i+1),r.requester,r.title]){const span=document.createElement('span');span.textContent=val;line.append(span)}$('queue').append(line)})}
 let shownDedicationKey='';
-function fitDedication(){const panel=$('dedicationPanel'),quote=$('dedicationText'),stage=panel.parentElement;if(panel.classList.contains('hidden'))return;const available=Math.max(1,stage.clientHeight);panel.style.maxHeight=available+'px';quote.style.fontSize='';let size=parseFloat(getComputedStyle(quote).fontSize)||20;while(panel.scrollHeight>panel.clientHeight+1&&size>8){size-=.5;quote.style.fontSize=size+'px'}}
+function fitDedication(){
+ const panel=$('dedicationPanel'),quote=$('dedicationText'),cover=$('cover'),stage=panel.parentElement;
+ if(panel.classList.contains('hidden'))return;
+ const height=Math.floor(Math.min(cover.getBoundingClientRect().height,stage.clientHeight));
+ if(height<30)return;
+ panel.style.height=height+'px';panel.style.maxHeight=height+'px';
+ // Measure only the text area, not the decorative glow or the entire card.
+ let lo=8,hi=Math.min(72,Math.max(24,panel.clientWidth*.23)),best=lo;
+ for(let i=0;i<12;i++){const mid=(lo+hi)/2;quote.style.fontSize=mid+'px';if(quote.scrollHeight<=quote.clientHeight+1&&quote.scrollWidth<=quote.clientWidth+1){best=mid;lo=mid}else hi=mid}
+ quote.style.fontSize=Math.floor(best*10)/10+'px';
+}
 let fitFrame=0;function scheduleFit(){cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitDedication)}
-window.addEventListener('resize',scheduleFit);document.fonts?.ready.then(scheduleFit);if(window.ResizeObserver)new ResizeObserver(scheduleFit).observe($('dedicationPanel').parentElement);
+window.addEventListener('resize',scheduleFit);document.fonts?.ready.then(scheduleFit);if(window.ResizeObserver){const ro=new ResizeObserver(scheduleFit);ro.observe($('dedicationPanel').parentElement);ro.observe($('cover'))} $('cover').addEventListener('load',scheduleFit);
 function renderDedication(p){
  const hasMessage=!!(p?.track_id&&p?.dedication_visible&&typeof p?.dedication_text==='string'&&p.dedication_text.trim());
  const key=hasMessage?p.track_id+'|'+p.dedication_text+'|'+(p.requester||''):'';
