@@ -300,3 +300,5 @@ textarea{resize:vertical;min-height:100px}
 
 /* Shared brand mark and empty player artwork use the same musical glyph. */
 .mark{background:linear-gradient(135deg,#628cc4,#72b9d5)!important;color:white}
+
+.mark{background:#628cc4 url('logo.svg?v=blue2') center/cover no-repeat!important;font-size:0!important;color:transparent!important}
