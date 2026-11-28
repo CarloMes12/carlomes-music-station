@@ -297,3 +297,6 @@ textarea{resize:vertical;min-height:100px}
   .qr{width:min(38vw,180px)}
   .screen-now{text-align:center;align-items:center}
 }
+
+/* Shared brand mark and empty player artwork use the same musical glyph. */
+.mark{background:linear-gradient(135deg,#628cc4,#72b9d5)!important;color:white}
