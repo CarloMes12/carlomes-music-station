@@ -44,3 +44,25 @@ body:has(.screen){overflow:hidden}
 .screen footer{flex-shrink:0}
 @media(min-aspect-ratio:19/9){.cover-screen{width:min(100%,35vh,25vw)}.screen-right{grid-template-rows:minmax(170px,30vh) auto minmax(0,1fr)}}
 @media(max-width:760px){body:has(.screen){overflow:auto}.screen{height:auto;min-height:100vh;overflow:visible}.screen-main{grid-template-columns:1fr}.screen-right{grid-template-rows:auto auto 1fr}.screen-top{grid-template-columns:1fr auto}.qr{width:min(35vw,180px)}.cover-screen{width:min(65vw,320px)}.dj-grid{grid-template-columns:1fr}}
+
+/* Moderazione delle dediche nel pannello DJ */
+.dj-dedication-preview{white-space:normal;overflow-wrap:anywhere;margin-top:9px;padding:10px 12px;border:1px solid #7654b5;border-radius:12px;background:#29203f;color:#eee5ff;font-size:13px}
+.dj-dedication-preview strong{font-size:11px;letter-spacing:.03em;color:#cbb6ff}
+.dj-dedication-preview p{margin:7px 0 0;line-height:1.45;white-space:normal}
+#dashboard .song:has(.dj-dedication-preview){flex-wrap:wrap}
+#dashboard .song:has(.dj-dedication-preview) .meta{flex-basis:calc(100% - 78px)}
+#dashboard .song .reject-dedication{font-size:12px;color:#ffe5ed;border-color:#8a4e65;background:#472637;white-space:nowrap}
+#dashboard .song .reject-dedication:hover{background:#663148}
+/* La dedica sostituisce la lista d'attesa, senza nascondere il QR */
+.screen-right{position:relative}
+.dedication-panel{min-height:0;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:clamp(18px,2vw,32px);border-radius:22px;border:1px solid #916ed8;background:linear-gradient(140deg,#34204f,#1c193b 58%,#14182f);box-shadow:0 15px 55px #0007}
+.dedication-glow{position:absolute;inset:-50%;background:radial-gradient(circle at 25% 30%,#bd72ff33,transparent 41%);pointer-events:none}
+.dedication-content{position:relative;z-index:1;width:100%;max-height:100%;display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2vh,24px)}
+.dedication-heading{font-weight:800;letter-spacing:.14em;color:#ddc2ff;font-size:clamp(12px,1.1vw,19px);display:flex;align-items:center;gap:12px}
+.dedication-heart{display:grid;place-items:center;font-size:clamp(16px,2vw,28px);width:clamp(32px,3vw,50px);height:clamp(32px,3vw,50px);border-radius:50%;background:#7445a055;color:#f6adf4}
+.dedication-quote{font:italic 600 clamp(18px,2.0vw,35px)/1.3 Outfit,sans-serif;margin:0;color:white;overflow-wrap:anywhere;overflow-y:auto;max-height:25vh}
+.dedication-signature{text-align:right;font:700 clamp(16px,1.35vw,25px) Outfit,sans-serif;color:#e4caff}
+@keyframes dedication-in{from{opacity:0;transform:translateY(15px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.dedication-appear{animation:dedication-in .55s ease-out both}
+@media(max-width:760px){.dedication-panel{min-height:240px}.dedication-quote{max-height:none;font-size:clamp(18px,4vw,30px)}}
+@media(prefers-reduced-motion:reduce){.dedication-appear{animation:none}}
