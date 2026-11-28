@@ -302,3 +302,12 @@ textarea{resize:vertical;min-height:100px}
 .mark{background:linear-gradient(135deg,#628cc4,#72b9d5)!important;color:white}
 
 .mark{background:#628cc4 url('logo.svg?v=blue2') center/cover no-repeat!important;font-size:0!important;color:transparent!important}
+
+/* Independent ambient music notes; no impact on page layout or controls. */
+body{isolation:isolate}
+body::before{background-image:none!important}
+.music-float-bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;user-select:none}
+.music-float-bg span{position:absolute;left:var(--x);top:var(--y);font:400 var(--size)/1 system-ui,sans-serif;color:var(--note-color);opacity:.10;animation:ms-note-drift var(--duration) var(--delay) ease-in-out infinite alternate;will-change:transform}
+@keyframes ms-note-drift{from{transform:translate3d(0,0,0) rotate(calc(var(--rot) * -1))}to{transform:translate3d(var(--dx),var(--dy),0) rotate(var(--rot))}}
+@media(max-width:600px){.music-float-bg span:nth-child(n+15){display:none}.music-float-bg span{font-size:calc(var(--size) * .72)}}
+@media(prefers-reduced-motion:reduce){.music-float-bg span{animation:none;will-change:auto}}
