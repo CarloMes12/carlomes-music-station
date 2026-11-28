@@ -66,3 +66,19 @@ body:has(.screen){overflow:hidden}
 .dedication-appear{animation:dedication-in .55s ease-out both}
 @media(max-width:760px){.dedication-panel{min-height:240px}.dedication-quote{max-height:none;font-size:clamp(18px,4vw,30px)}}
 @media(prefers-reduced-motion:reduce){.dedication-appear{animation:none}}
+
+/* Mobile overflow fix: constrain intrinsic grid and flex sizes */
+.client-wrap{width:100%;max-width:560px;min-width:0}
+.client-wrap > *, .client-wrap .card > *, .client-wrap .field > *, .client-wrap #results > *, .client-wrap #confirmedTrack > *{min-width:0;max-width:100%}
+.client-wrap .stack,.client-wrap .field{grid-template-columns:minmax(0,1fr)}
+.client-wrap input,.client-wrap textarea,.client-wrap button,.client-wrap .song{box-sizing:border-box;min-width:0;max-width:100%;width:100%}
+.client-wrap .song .meta{flex:1 1 0;min-width:0;overflow:hidden}
+.client-wrap .song img{flex:0 0 54px;max-width:54px}
+.client-wrap .song .meta strong,.client-wrap .song .meta span{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.client-wrap .song .choice-tick{flex:0 0 30px}
+.client-wrap .song button{width:auto;flex:0 0 auto}
+.client-wrap #confirmTrack{position:static;margin-top:4px}
+.client-wrap .notice,.client-wrap .field{overflow-wrap:anywhere}
+.client-wrap header .brand{min-width:0}
+.client-wrap header .mark,.client-wrap header .chip{flex-shrink:0}
+@media(max-width:400px){.client-wrap{padding-inline:12px}.client-wrap .card{padding:14px}.client-wrap .song-choice{gap:9px;padding:10px}.client-wrap .song img{width:44px;height:44px;flex-basis:44px;max-width:44px}.client-wrap input,.client-wrap textarea{font-size:16px}.client-wrap .client-hero{padding:23px 18px}}
