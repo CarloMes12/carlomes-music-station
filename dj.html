@@ -17,7 +17,7 @@ $('screenButton').onclick=()=>window.open('screen.html','_blank');$('clientButto
 async function refreshQueue(){if(refreshing)return;refreshing=true;try{const {data,error}=await sb.from('requests').select('*').eq('status','pending').order('position',{ascending:true});if(error)throw error;requests=data||[];for(const request of requests)rememberRequest(request);prepareDedication();$('requestCount').textContent=requests.length;$('personCount').textContent=new Set(requests.map(r=>r.requester)).size;const target=$('queue');target.replaceChildren();if(!requests.length)target.innerHTML='<p class="muted">La coda è vuota. La musica casuale continua.</p>';for(const r of requests){const row=document.createElement('div');row.className='song';row.innerHTML=`<img src="${escapeHtml(r.cover_url||'logo.svg?v=blue2')}" alt=""><div class="meta"><strong>${escapeHtml(r.requester)} · ${escapeHtml(r.title)}</strong><span>${escapeHtml(r.artist)}</span></div>`;if(r.dedication){const note=document.createElement('div');note.className='dj-dedication-preview';const label=document.createElement('strong');label.textContent='Dedica da controllare';const message=document.createElement('p');message.textContent=r.dedication;note.append(label,message);row.querySelector('.meta').append(note);const reject=document.createElement('button');reject.className='ghost reject-dedication';reject.type='button';reject.textContent='Rifiuta dedica';reject.title='Cancella il messaggio, ma mantiene la canzone in coda';reject.onclick=()=>rejectDedication(r.id);row.append(reject)}const play=document.createElement('button');play.className='ghost';play.textContent='Play';play.onclick=()=>playTrack(r,true).catch(e=>spotifyStatus(e.message));const del=document.createElement('button');del.className='danger';del.textContent='Rimuovi';del.onclick=async()=>{const {error}=await sb.from('requests').update({status:'rejected'}).eq('id',r.id);if(error)spotifyStatus(error.message);else refreshQueue()};row.append(play,del);target.append(row)}}catch(e){spotifyStatus('Coda: '+e.message)}finally{refreshing=false}}
 async function loadSettings(){const {data,error}=await sb.from('settings').select('*').eq('id',1).single();if(error){spotifyStatus('Impostazioni: '+error.message);return}settings=data;$('requestsOpen').checked=data.requests_open;$('announcementEvery').value=data.announcement_every;$('cooldown').value=Math.max(1,Math.round(data.cooldown_seconds/60));}
 $('saveSettings').onclick=async()=>{const patch={requests_open:$('requestsOpen').checked,announcement_every:Number($('announcementEvery').value)||2,cooldown_seconds:(Number($('cooldown').value)||5)*60,music_volume:100,dedication_volume:30,fallback_enabled:true};const {error}=await sb.from('settings').update(patch).eq('id',1);if(error)return spotifyStatus('Errore salvataggio: '+error.message);settings={...settings,...patch};if(spotifyPlayer&&!announcing&&!speakingDedication)spotifyPlayer.setVolume(1);spotifyStatus('Impostazioni salvate su Supabase.')};
-const FIXED_PLAYLIST='spotify:playlist:37i9dQZF1DX6wfQutivYYr';let spotifyBlockedUntil=Number(localStorage.getItem('ms_spotify_blocked_until')||0);async function spotifyApi(path,method='GET',body){spotifyBlockedUntil=Math.max(spotifyBlockedUntil,Number(localStorage.getItem('ms_spotify_blocked_until')||0));if(Date.now()<spotifyBlockedUntil)throw Error('Spotify 429: limite richieste. Attesa fino alle '+new Date(spotifyBlockedUntil).toLocaleTimeString('it-IT'));await ensureSpotifyToken();const r=await fetch('https://api.spotify.com/v1/'+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(r.status===429){const raw=r.headers.get('Retry-After'),seconds=raw===null?NaN:Number(raw);console.warn('Spotify 429: Retry-After',Number.isFinite(seconds)?seconds:'non accessibile al browser; attesa prudenziale di un’ora');spotifyBlockedUntil=Date.now()+Math.max(60000,Number.isFinite(seconds)?seconds*1000:3600000);localStorage.setItem('ms_spotify_blocked_until',String(spotifyBlockedUntil));throw Error('Spotify 429: limite richieste. Attesa fino alle '+new Date(spotifyBlockedUntil).toLocaleTimeString('it-IT'))}if(!r.ok)throw new Error('Spotify '+r.status+': '+(await r.text()).slice(0,220));return r.status===204?null:r.json()}
+const FIXED_PLAYLIST='spotify:playlist:37i9dQZF1DX6wfQutivYYr';let spotifyBlockedUntil=Number(localStorage.getItem('ms_spotify_blocked_until')||0);async function spotifyApi(path,method='GET',body){spotifyBlockedUntil=Math.max(spotifyBlockedUntil,Number(localStorage.getItem('ms_spotify_blocked_until')||0));if(Date.now()<spotifyBlockedUntil)throw Error('Spotify 429: limite richieste. Attesa fino alle '+new Date(spotifyBlockedUntil).toLocaleTimeString('it-IT'));await ensureSpotifyToken();const r=await fetch('https://api.spotify.com/v1/'+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(r.status===429){const raw=r.headers.get('Retry-After'),seconds=raw===null?NaN:Number(raw);console.warn('Spotify 429: Retry-After',Number.isFinite(seconds)?seconds:'non accessibile al browser; attesa prudenziale di un’ora');spotifyBlockedUntil=Date.now()+Math.max(60000,Number.isFinite(seconds)?seconds*1000:3600000);localStorage.setItem('ms_spotify_blocked_until',String(spotifyBlockedUntil));throw Error('Spotify 429: limite richieste. Attesa fino alle '+new Date(spotifyBlockedUntil).toLocaleTimeString('it-IT'))}if(!r.ok)throw new Error('Spotify '+r.status+': '+(await r.text()).slice(0,220));const rawBody=await r.text();return rawBody?JSON.parse(rawBody):null}
 const b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 $('connectSpotify').onclick=async()=>{const verifier=b64(crypto.getRandomValues(new Uint8Array(64)));const state=b64(crypto.getRandomValues(new Uint8Array(24)));sessionStorage.setItem('sp_verifier',verifier);sessionStorage.setItem('sp_state',state);const hash=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:CONFIG.spotifyClientId,response_type:'code',redirect_uri:redirect,code_challenge_method:'S256',code_challenge:hash,state,scope:'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state'})};
 function storedSpotify(){try{return JSON.parse(localStorage.getItem('ms_sp_tokens')||sessionStorage.getItem('sp_tokens')||'null')}catch{return null}}
@@ -119,161 +119,24 @@ function loadReserve(){try{const x=JSON.parse(localStorage.getItem('ms_reserve_v
 async function finishRequest(id,track){try{const {error}=await sb.from('requests').update({status:'played'}).eq('id',id);if(error){const retry=await sb.from('requests').update({status:'played'}).eq('id',id);if(retry.error)throw retry.error}if(track)await sb.from('history').insert({track_id:track.track_id,title:track.title,artist:track.artist});$('playedCount').textContent=Number($('playedCount').textContent)+1;refreshQueue()}catch(e){spotifyStatus('Chiusura richiesta: '+e.message);console.warn(e)}}
 function validFallback(t){refreshDailyHistory();return t&&!alreadyHeard(t.track_id,t.title,t.artist)&&!requestedTracks.has(t.track_id)&&!requestedSongKeys.has(songKey(t.title,t.artist))}
 function prepareFallback(){return Promise.resolve(null)}
-async function startReservePlaylist(){const previous=currentlyRequestId,previousTrack=currently;const device=encodeURIComponent(deviceId);await spotifyApi('me/player/play?device_id='+device,'PUT',{context_uri:FIXED_PLAYLIST,...(playlistResumeUri?{offset:{uri:playlistResumeUri}}:{})});playlistMode=true;nativeNext=true;nativeReserve=[];currently=null;currentlyRequestId=null;manualPaused=false;observedTrack=false;endedLock=false;endAt=0;nextRetryAt=Date.now()+10000;resetDedicationVoice();if(previous)await finishRequest(previous,previousTrack);spotifyStatus('Hot Hits Italia · playlist di riserva');if(!playlistShuffleReady){try{await spotifyApi('me/player/shuffle?state=true&device_id='+device,'PUT');playlistShuffleReady=true}catch(e){spotifyStatus('Playlist avviata; casuale non confermato: '+e.message)}}if(!playlistRepeatReady&&Date.now()>=spotifyBlockedUntil){try{await spotifyApi('me/player/repeat?state=context&device_id='+device,'PUT');playlistRepeatReady=true}catch(e){spotifyStatus('Playlist avviata; ripetizione contesto non confermata: '+e.message)}}}
-async function nextSong(force=false){if(!started||spotifyBusy||selectingNext||announcing)return;selectingNext=true;try{const blocked=Date.now()<spotifyBlockedUntil;if(playlistMode){if(!force)return;const request=!blocked&&requests.find(r=>r.id!==currentlyRequestId);if(currently&&announcementCount+1>=Math.max(1,Number($('announcementEvery').value)||2)){announcementCount=0;await announceBetweenPlaylistTracks(true);return}if(request){await playTrack(request,true);return}await spotifyPlayer.nextTrack();return}if(blocked){spotifyStatus(blockedMessage());nextRetryAt=spotifyBlockedUntil;endedLock=false;return}if(currently&&lastCountedTrack!==currently){lastCountedTrack=currently;announcementCount++}if(currently&&announcementCount>=Math.max(1,Number($('announcementEvery').value)||2)){announcementCount=0;await playAnnouncement();if(!started)return}const request=requests.find(r=>r.id!==currentlyRequestId);if(request){await playTrack(request,true);return}await startReservePlaylist()}catch(e){spotifyStatus(e.message);endedLock=false;nextRetryAt=Math.max(Date.now()+10000,spotifyBlockedUntil);endAt=nextRetryAt}finally{selectingNext=false}}
+function sdkCall(label,fn,ms=8000){let timer;return Promise.race([Promise.resolve().then(fn),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+': nessuna risposta dal player Spotify')),ms)})]).finally(()=>clearTimeout(timer))}
+async function startReservePlaylist(){const previous=currentlyRequestId,previousTrack=currently;const device=encodeURIComponent(deviceId);await spotifyApi('me/player/play?device_id='+device,'PUT',{context_uri:FIXED_PLAYLIST,...(playlistResumeUri?{offset:{uri:playlistResumeUri}}:{})});playlistMode=true;nativeNext=true;nativeReserve=[];currently=null;currentlyRequestId=null;manualPaused=false;observedTrack=false;endedLock=false;endAt=0;nextRetryAt=Date.now()+10000;resetDedicationVoice();if(previous)await finishRequest(previous,previousTrack);spotifyStatus('Hot Hits Italia · playlist di riserva');void configurePlaylist(device)}
+let configuringPlaylist=false;
+async function configurePlaylist(device){if(configuringPlaylist)return;configuringPlaylist=true;try{if(playlistMode&&!playlistShuffleReady&&Date.now()>=spotifyBlockedUntil){await spotifyApi('me/player/shuffle?state=true&device_id='+device,'PUT');if(playlistMode)playlistShuffleReady=true}if(playlistMode&&!playlistRepeatReady&&Date.now()>=spotifyBlockedUntil){await spotifyApi('me/player/repeat?state=context&device_id='+device,'PUT');if(playlistMode)playlistRepeatReady=true}}catch(e){spotifyStatus('Playlist in riproduzione; casuale/ripetizione non confermati: '+e.message)}finally{configuringPlaylist=false}}
+async function nextSong(force=false){if(!started)return;if(spotifyBusy||selectingNext||announcing){if(force)spotifyStatus('Attendi l’operazione in corso.');return}selectingNext=true;try{const blocked=Date.now()<spotifyBlockedUntil;if(playlistMode){if(!force)return;const request=!blocked&&requests.find(r=>r.id!==currentlyRequestId);if(request){if(currently&&lastCountedTrack!==currently){lastCountedTrack=currently;announcementCount++}if(announcementCount>=Math.max(1,Number($('announcementEvery').value)||2)){announcementCount=0;await announceBetweenPlaylistTracks()}if(started)await playTrack(request,true);return}await sdkCall('Salto canzone',()=>spotifyPlayer.nextTrack());manualPaused=false;spotifyStatus('Passaggio al prossimo brano…');return}if(blocked){spotifyStatus(blockedMessage());nextRetryAt=spotifyBlockedUntil;endedLock=false;return}if(currently&&lastCountedTrack!==currently){lastCountedTrack=currently;announcementCount++}if(currently&&announcementCount>=Math.max(1,Number($('announcementEvery').value)||2)){announcementCount=0;await playAnnouncement();if(!started)return}const request=requests.find(r=>r.id!==currentlyRequestId);if(request){await playTrack(request,true);return}await startReservePlaylist()}catch(e){spotifyStatus(e.message);endedLock=false;nextRetryAt=Math.max(Date.now()+10000,spotifyBlockedUntil);endAt=nextRetryAt}finally{selectingNext=false}}
 function triggerNext(){if(!started||manualPaused||spotifyBusy||selectingNext||announcing||endedLock||Date.now()<nextRetryAt)return;if(playlistMode)return;if(nativeNext&&((Date.now()<spotifyBlockedUntil)||(!requests.some(r=>r.id!==currentlyRequestId)&&announcementCount+1<Math.max(1,Number($('announcementEvery').value)||2))))return;endedLock=true;void nextSong()}
-function observePlayback(state){if(!started||spotifyBusy||selectingNext||announcing)return;if(playlistMode&&state&&!state.paused&&state.track_window.current_track?.id&&state.track_window.current_track.id!==currently?.track_id){const st=state.track_window.current_track;if(currently&&lastCountedTrack!==currently){lastCountedTrack=currently;announcementCount++}currently={track_id:st.id,title:st.name,artist:st.artists?.map(a=>a.name).join(', '),cover_url:st.album?.images?.[0]?.url||'logo.svg?v=blue2',duration_ms:state.duration,requester:null,dedication:null};currentlyRequestId=null;playingFallback=true;nativeNext=true;rememberPlayed(st.id,currently.title,currently.artist);$('cover').classList.remove('empty-cover');$('cover').src=currently.cover_url;$('nowTitle').textContent=currently.title;$('nowArtist').textContent=currently.artist;$('nowRequester').textContent='Musica casuale';endedLock=false;nextRetryAt=0;observedTrack=true;endAt=Date.now()+Math.max(0,state.duration-state.position);void syncPlayback(state.position,true);playlistLastId=st.id;playlistResumeUri=st.uri||'spotify:track:'+st.id;if(announcementCount>=Math.max(1,Number($('announcementEvery').value)||2)){announcementCount=0;void announceBetweenPlaylistTracks()}else if(Date.now()>=spotifyBlockedUntil&&requests.length){void playTrack(requests[0],true).catch(e=>spotifyStatus(e.message))}return}if(playlistMode&&state?.paused&&!manualPaused&&currently&&observedTrack&&Date.now()>=endAt+2000){spotifyStatus('Playlist terminata o in pausa. Premi Play / Pausa per riprendere.');return}if(!currently)return;if(!state){if(!manualPaused&&endAt&&Date.now()>=endAt)triggerNext();return}const st=state.track_window.current_track;const same=st?.id===currently.track_id;if(!same){if(!state.paused&&nativeReserve.includes(st?.id)){const prev=currently,prevId=currentlyRequestId;if(lastCountedTrack!==prev){lastCountedTrack=prev;announcementCount++}if(prevId)void finishRequest(prevId,prev);resetDedicationVoice();currently={track_id:st.id,title:st.name,artist:st.artists?.map(a=>a.name).join(', '),cover_url:st.album?.images?.[0]?.url||'logo.svg?v=blue2',duration_ms:state.duration,requester:null,dedication:null};currentlyRequestId=null;playingFallback=true;nativeReserve=nativeReserve.slice(nativeReserve.indexOf(st.id)+1);nativeNext=nativeReserve.length>0;rememberPlayed(st.id,currently.title,currently.artist);endedLock=false;nextRetryAt=0;observedTrack=true;endAt=Date.now()+Math.max(0,state.duration-state.position);$('cover').src=currently.cover_url;$('nowTitle').textContent=currently.title;$('nowArtist').textContent=currently.artist;$('nowRequester').textContent='Musica casuale';void syncPlayback(state.position,true);void prepareFallback();return}if(observedTrack&&!manualPaused&&Date.now()>=endAt-1500)triggerNext();return}nativeNext=playlistMode||(state.track_window.next_tracks||[]).some(t=>nativeReserve.includes(t.id))||nativeReserve.length>0;const pos=state.position||0,duration=state.duration||currently.duration_ms;if(!state.paused){if(manualPaused)return;observedTrack=true;lastObservedPosition=pos;endAt=Date.now()+Math.max(0,duration-pos)}else if(!manualPaused&&observedTrack&&(pos>=duration-1200||(pos<1000&&lastObservedPosition>=duration-3000)||Date.now()>=endAt-300)){triggerNext();return}if(state.paused&&manualPaused)endAt=0;$('bar').style.width=(duration?100*pos/duration:0)+'%';$('elapsed').textContent=fmt(pos);$('duration').textContent=fmt(duration);lastPosition=pos;lastPlaying=!state.paused}
+function observePlayback(state){if(!started||spotifyBusy||announcing)return;
+if(playlistMode){
+ if(!state)return;const st=state.track_window?.current_track;if(!st?.id)return;const changed=st.id!==currently?.track_id;
+ if(changed){if(currently&&lastCountedTrack!==currently){lastCountedTrack=currently;announcementCount++}currently={track_id:st.id,title:st.name,artist:st.artists?.map(a=>a.name).join(', '),cover_url:st.album?.images?.[0]?.url||'logo.svg?v=blue2',duration_ms:state.duration,requester:null,dedication:null};currentlyRequestId=null;playingFallback=true;nativeNext=true;rememberPlayed(st.id,currently.title,currently.artist);$('cover').classList.remove('empty-cover');$('cover').src=currently.cover_url;$('nowTitle').textContent=currently.title;$('nowArtist').textContent=currently.artist;$('nowRequester').textContent='Musica casuale';endedLock=false;nextRetryAt=0;observedTrack=true;playlistLastId=st.id;playlistResumeUri=st.uri||'spotify:track:'+st.id}
+ const pos=state.position||0,duration=state.duration||currently.duration_ms;endAt=state.paused?0:Date.now()+Math.max(0,duration-pos);$('bar').style.width=(duration?100*pos/duration:0)+'%';$('elapsed').textContent=fmt(pos);$('duration').textContent=fmt(duration);lastPosition=pos;lastPlaying=!state.paused;if(changed)void syncPlayback(pos,!state.paused);
+ if(!selectingNext&&!state.paused&&!manualPaused&&announcementCount>=Math.max(1,Number($('announcementEvery').value)||2)){announcementCount=0;void announceBetweenPlaylistTracks();return}
+ if(changed&&!selectingNext&&!state.paused&&Date.now()>=spotifyBlockedUntil&&requests.length)void playTrack(requests[0],true).catch(e=>spotifyStatus(e.message));return
+}if(selectingNext)return;if(!currently)return;if(!state){if(!manualPaused&&endAt&&Date.now()>=endAt)triggerNext();return}const st=state.track_window.current_track;const same=st?.id===currently.track_id;if(!same){if(!state.paused&&nativeReserve.includes(st?.id)){const prev=currently,prevId=currentlyRequestId;if(lastCountedTrack!==prev){lastCountedTrack=prev;announcementCount++}if(prevId)void finishRequest(prevId,prev);resetDedicationVoice();currently={track_id:st.id,title:st.name,artist:st.artists?.map(a=>a.name).join(', '),cover_url:st.album?.images?.[0]?.url||'logo.svg?v=blue2',duration_ms:state.duration,requester:null,dedication:null};currentlyRequestId=null;playingFallback=true;nativeReserve=nativeReserve.slice(nativeReserve.indexOf(st.id)+1);nativeNext=nativeReserve.length>0;rememberPlayed(st.id,currently.title,currently.artist);endedLock=false;nextRetryAt=0;observedTrack=true;endAt=Date.now()+Math.max(0,state.duration-state.position);$('cover').src=currently.cover_url;$('nowTitle').textContent=currently.title;$('nowArtist').textContent=currently.artist;$('nowRequester').textContent='Musica casuale';void syncPlayback(state.position,true);void prepareFallback();return}if(observedTrack&&!manualPaused&&Date.now()>=endAt-1500)triggerNext();return}nativeNext=playlistMode||(state.track_window.next_tracks||[]).some(t=>nativeReserve.includes(t.id))||nativeReserve.length>0;const pos=state.position||0,duration=state.duration||currently.duration_ms;if(!state.paused){if(manualPaused)return;observedTrack=true;lastObservedPosition=pos;endAt=Date.now()+Math.max(0,duration-pos)}else if(!manualPaused&&observedTrack&&(pos>=duration-1200||(pos<1000&&lastObservedPosition>=duration-3000)||Date.now()>=endAt-300)){triggerNext();return}if(state.paused&&manualPaused)endAt=0;$('bar').style.width=(duration?100*pos/duration:0)+'%';$('elapsed').textContent=fmt(pos);$('duration').textContent=fmt(duration);lastPosition=pos;lastPlaying=!state.paused}
 $('skip').onclick=()=>nextSong(true).catch(e=>spotifyStatus(e.message));$('toggle').onclick=async()=>{if(announcing)return;try{const state=await spotifyPlayer?.getCurrentState();if(!state)return;manualPaused=!state.paused;if(manualPaused)endAt=0;else endAt=Date.now()+Math.max(0,(state.duration||currently?.duration_ms||0)-state.position);await spotifyPlayer.togglePlay()}catch(e){manualPaused=false;spotifyStatus(e.message)}};async function stopPlayback(){started=false;playlistMode=false;playlistResumeUri=null;playlistShuffleReady=false;playlistRepeatReady=false;playlistLastId=null;nativeReserve=[];nativeNext=false;$('activate').disabled=!deviceId;$('activate').textContent='Avvia serata';await spotifyPlayer?.pause();resetDedicationVoice();currently=null;currentlyRequestId=null;await syncPlayback(0,false,true);$('cover').src='Logo%20sito%20nero.png?v=5377c393ba34';$('cover').alt='Carlo.Mes Music Station';$('cover').classList.add('empty-cover');$('nowTitle').textContent='Nessun brano in riproduzione';$('nowArtist').textContent='—';$('nowRequester').textContent='';$('bar').style.width='0%';$('elapsed').textContent='0:00';$('duration').textContent='0:00';spotifyStatus('Riproduzione interrotta')}
 announcementAudio.preload='auto';
-async function announceBetweenPlaylistTracks(advanceAfter=false){if(!playlistMode||announcing||!started)return;const track=currently;const wasSelecting=selectingNext;selectingNext=true;try{const ok=await playAnnouncement();if(!started||!playlistMode)return;currently=track;currentlyRequestId=null;manualPaused=false;endedLock=false;observedTrack=false;if(advanceAfter){lastCountedTrack=track;await spotifyPlayer.nextTrack()}await spotifyPlayer.resume();await spotifyPlayer.setVolume(1);const state=await spotifyPlayer.getCurrentState();selectingNext=false;if(state){if(track){$('cover').classList.remove('empty-cover');$('cover').src=track.cover_url;$('nowTitle').textContent=track.title;$('nowArtist').textContent=track.artist;$('nowRequester').textContent='Musica casuale'}observePlayback(state);void syncPlayback(state.position,!state.paused)}if(!ok)spotifyStatus('Annuncio non riprodotto: controlla annuncio.mp3 e i permessi audio del browser.')}catch(e){spotifyStatus('Ripresa playlist: '+e.message)}finally{selectingNext=wasSelecting;await spotifyPlayer?.setVolume(1).catch(()=>{})}}
-async function playAnnouncement(){
- if(announcing||!started)return;
- announcing=true;
- const controls=[$('skip'),$('toggle')];
- controls.forEach(b=>b.disabled=true);
- let timer=null,completed=false;
- try{
-   const response=await fetch('annuncio.mp3',{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(5000)});
-   if(!response.ok)throw Error('Manca annuncio.mp3 nel repository GitHub');
-   $('announcementStatus').textContent='Annuncio GitHub disponibile';
-   resetDedicationVoice();
-   await dedicationVolumeQueue.catch(()=>{});
-   await spotifyPlayer.setVolume(0);
-   await spotifyPlayer.pause();
-   const previous=currentlyRequestId,previousTrack=currently;
-   currently=null;currentlyRequestId=null;endAt=0;lastPosition=0;lastPlaying=false;
-   if(previous)void finishRequest(previous,previousTrack);
-   void syncPlayback(0,false,true);
-   $('cover').src='Logo%20sito%20nero.png?v=5377c393ba34';$('cover').classList.add('empty-cover');$('cover').alt='Carlo.Mes Music Station';
-   $('nowTitle').textContent='Annuncio Music Station';$('nowArtist').textContent='La prossima canzone partirà automaticamente';$('nowRequester').textContent='';
-   $('bar').style.width='0%';$('elapsed').textContent='0:00';$('duration').textContent='0:00';
-   spotifyStatus('Annuncio in riproduzione — Spotify in pausa.');
-   await voiceWait(1000);
-   if(!started)return;
-   await spotifyPlayer.setVolume(0);
-   const pausedState=await spotifyPlayer.getCurrentState();if(pausedState&&!pausedState.paused)await spotifyPlayer.pause();
-   announcementAudio.currentTime=0;announcementAudio.muted=false;announcementAudio.volume=1;
-   await new Promise((resolve,reject)=>{
-     let settled=false;
-     const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);announcementAudio.removeEventListener('ended',onEnd);announcementAudio.removeEventListener('error',onError);announcementAudio.removeEventListener('timeupdate',onProgress);announcementAudio.removeEventListener('loadedmetadata',onProgress);error?reject(error):resolve()};
-     const onEnd=()=>finish();
-     const onError=()=>finish(Error('Annuncio non riproducibile'));
-     const onProgress=()=>{const pos=announcementAudio.currentTime*1000,duration=announcementAudio.duration*1000;if(Number.isFinite(duration)&&duration>0){$('bar').style.width=Math.min(100,100*pos/duration)+'%';$('elapsed').textContent=fmt(pos);$('duration').textContent=fmt(duration)}clearTimeout(timer);timer=setTimeout(()=>finish(Error('Annuncio bloccato')),20000)};
-     announcementAudio.addEventListener('ended',onEnd);announcementAudio.addEventListener('error',onError);announcementAudio.addEventListener('timeupdate',onProgress);announcementAudio.addEventListener('loadedmetadata',onProgress);
-     onProgress();announcementAudio.play().catch(finish);
-   });
-   completed=true;
- }catch(e){spotifyStatus('Annuncio: '+e.message)}
- finally{clearTimeout(timer);announcementAudio.pause();if(!playlistMode)await spotifyPlayer?.setVolume(1).catch(()=>{});announcing=false;controls.forEach(b=>b.disabled=false)}
- return completed;
-}
-
-let speakingDedication=false;
-const kokoroUrl='http://127.0.0.1:8765';
-const kokoroCache=new Map();
-let kokoroAudio=null,kokoroObjectUrl=null,kokoroFinish=null;
-function kokoroStatus(message,state){const button=$('checkKokoro');button.title=message;if(state)button.dataset.state=state}
-let kokoroLaunchAttempted=false,kokoroPoll=null;
-function launchKokoro(){if(!isDj)return;window.location.href='carlomes-kokoro://start';clearInterval(kokoroPoll);let tries=0;kokoroPoll=setInterval(async()=>{await checkKokoro();if($('checkKokoro').dataset.state==='online'){clearInterval(kokoroPoll);kokoroPoll=null;spotifyStatus('Kokoro online: server vocale raggiungibile.')}else if(++tries>=24){clearInterval(kokoroPoll);kokoroPoll=null;spotifyStatus('Kokoro non ancora raggiungibile. Controlla la finestra CMD e premi Verifica Kokoro.')}},2500)}
-async function checkKokoro(manual=false,autoLaunch=false){const button=$('checkKokoro');if(button.disabled)return;button.disabled=true;try{const r=await fetch(kokoroUrl+'/',{signal:AbortSignal.timeout(5000),cache:'no-store'});if(!r.ok||!(await r.json()).online)throw Error('offline');kokoroStatus('Kokoro online: server vocale raggiungibile','online');if(manual)spotifyStatus('Kokoro online: server vocale raggiungibile.');prepareDedication()}catch(e){const message='Kokoro non raggiungibile. Premi Verifica Kokoro per avviarlo e consenti l’accesso alla rete locale in Chrome.';kokoroStatus(message,'offline');if(manual)spotifyStatus(message);if(autoLaunch&&!kokoroLaunchAttempted){kokoroLaunchAttempted=true;launchKokoro()}}finally{button.disabled=false}}
-$('downloadKokoro').onclick=()=>{const link=document.createElement('a');link.href='CarloMes_Kokoro_Installer.bat';link.download='CarloMes_Kokoro_Installer.bat';document.body.append(link);link.click();link.remove();spotifyStatus('Installer scaricato? Apri il file .bat dalla cartella Download e segui le istruzioni.');};
-$('checkKokoro').onclick=()=>{if($('checkKokoro').dataset.state==='offline'){launchKokoro();spotifyStatus('Avvio Kokoro: conferma l’apertura del programma in Chrome.')}else void checkKokoro(true)};
-function dedicationText(track){return 'Una dedica speciale da '+(track.requester||'un ascoltatore')+'. '+track.dedication}
-function getDedicationAudio(text){if(kokoroCache.has(text))return kokoroCache.get(text);const task=(async()=>{const r=await fetch(kokoroUrl+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({testo:text}),signal:AbortSignal.timeout(45000)});if(!r.ok)throw Error('Kokoro: HTTP '+r.status);return decodeVoiceAudio(await r.arrayBuffer(),r.headers.get('content-type')||'')})();kokoroCache.set(text,task);task.catch(()=>{if(kokoroCache.get(text)===task)kokoroCache.delete(text)});while(kokoroCache.size>8)kokoroCache.delete(kokoroCache.keys().next().value);return task}
-function prepareDedication(){if(!started)return;const next=requests.find(r=>r.id!==currentlyRequestId);if(next?.dedication)getDedicationAudio(dedicationText(next)).catch(()=>{})}
-function stopKokoroAudio(){if(kokoroFinish)kokoroFinish();if(kokoroAudio){kokoroAudio.pause();kokoroAudio.removeAttribute('src');kokoroAudio.load();kokoroAudio=null}if(kokoroObjectUrl){URL.revokeObjectURL(kokoroObjectUrl);kokoroObjectUrl=null}}
-const KOKORO_GAIN=2.3,DEDICATION_MUSIC=0.20;
-let dedicationVolumeQueue=Promise.resolve();
-const voiceWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function voiceCurrent(g){return g===voiceGeneration&&started&&!!currently}
-function setDedicationVolume(value,g){
- const task=dedicationVolumeQueue.catch(()=>{}).then(async()=>{if(g===voiceGeneration&&spotifyPlayer)await spotifyPlayer.setVolume(value)});
- dedicationVolumeQueue=task;return task;
-}
-async function fadeDedication(from,to,g){
- const start=performance.now();
- while(voiceCurrent(g)){
-   const fraction=Math.min(1,(performance.now()-start)/1000);
-   const eased=(1-Math.cos(Math.PI*fraction))/2;
-   await setDedicationVolume(from+(to-from)*eased,g);
-   if(fraction>=1)return;
-   await voiceWait(50);
- }
-}
-async function decodeVoiceAudio(buffer,type){
- if(!buffer.byteLength)throw Error('Audio vocale vuoto');
- if(type.includes('audio/mpeg')||type.includes('audio/mp3')){
-   const ctx=new AudioContext();
-   try{
-    const decoded=await ctx.decodeAudioData(buffer.slice(0));
-    const n=decoded.length,channels=decoded.numberOfChannels,out=new ArrayBuffer(44+n*channels*2),v=new DataView(out);
-    const tag=(offset,s)=>{for(let i=0;i<s.length;i++)v.setUint8(offset+i,s.charCodeAt(i))};
-    tag(0,'RIFF');v.setUint32(4,out.byteLength-8,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,decoded.sampleRate,true);v.setUint32(28,decoded.sampleRate*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,n*channels*2,true);
-    const samples=Array.from({length:channels},(_,i)=>decoded.getChannelData(i));
-    for(let i=0;i<n;i++)for(let ch=0;ch<channels;ch++){const x=samples[ch][i]*1.8,a=Math.abs(x),y=a<=.85?a:.85+.149*Math.tanh((a-.85)/.149);v.setInt16(44+2*(i*channels+ch),Math.round(Math.sign(x)*y*32767),true)}
-    return new Blob([out],{type:'audio/wav'});
-   }catch(e){console.warn('Voice boost unavailable',e);return new Blob([buffer],{type:'audio/mpeg'})}finally{void ctx.close().catch(()=>{})}
- }
- return amplifyKokoro(buffer);
-}
-function amplifyKokoro(buffer){
- const v=new DataView(buffer);
- const tag=i=>String.fromCharCode(...new Uint8Array(buffer,i,4));
- if(v.byteLength<44||tag(0)!=='RIFF'||tag(8)!=='WAVE')throw Error('Formato audio Kokoro non valido');
- let pcm=false,dataOffset=0,dataLength=0;
- for(let i=12;i+8<=v.byteLength;){
-   const n=v.getUint32(i+4,true),p=i+8;if(p+n>v.byteLength)throw Error('WAV incompleto');
-   if(tag(i)==='fmt '&&n>=16)pcm=v.getUint16(p,true)===1&&v.getUint16(p+14,true)===16;
-   if(tag(i)==='data'){dataOffset=p;dataLength=n;break}
-   i=p+n+(n%2);
- }
- if(!pcm||!dataOffset)throw Error('Kokoro deve fornire WAV PCM 16 bit');
- for(let i=dataOffset;i+1<dataOffset+dataLength;i+=2){
-   const x=v.getInt16(i,true)/32768*KOKORO_GAIN,a=Math.abs(x);
-   const limited=a<=0.85?a:0.85+0.149*Math.tanh((a-0.85)/0.149);
-   v.setInt16(i,Math.round(Math.sign(x)*limited*32767),true);
- }
- return new Blob([buffer],{type:'audio/wav'});
-}
-async function waitForIntro(g,trackId){
- const deadline=Date.now()+30000;
- while(voiceCurrent(g)&&Date.now()<deadline){
-   const state=await spotifyPlayer.getCurrentState();
-   if(state&&!state.paused&&state.track_window.current_track?.id===trackId&&state.position>=2000)return true;
-   await voiceWait(80);
- }
- return false;
-}
-async function readDedication(message,generation){
- if(!spotifyPlayer||!message||!voiceCurrent(generation))return;
- const text=dedicationText({...currently,dedication:message}),trackId=currently.track_id;
- let ducked=false,completed=false;
- try{
-   const [blob,introReady]=await Promise.all([getDedicationAudio(text),waitForIntro(generation,trackId)]);
-   if(!introReady||!voiceCurrent(generation)||currently?.dedication!==message)return;
-   kokoroStatus('Kokoro online: server vocale raggiungibile','online');
-   stopKokoroAudio();
-   const url=URL.createObjectURL(blob),audio=new Audio(url);kokoroAudio=audio;kokoroObjectUrl=url;audio.volume=1;
-   speakingDedication=true;ducked=true;
-   await fadeDedication(1,DEDICATION_MUSIC,generation);
-   await voiceWait(500);
-   if(!voiceCurrent(generation))return;
-   await new Promise((resolve,reject)=>{
-     let done=false;const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);kokoroFinish=null;error?reject(error):resolve()};
-     const timer=setTimeout(()=>finish(Error('Tempo lettura superato')),60000);
-     kokoroFinish=()=>finish();
-     audio.onplaying=()=>{if(voiceCurrent(generation)){dedicationVoiceActive=true;void syncPlayback()}};
-     audio.onended=()=>finish();audio.onerror=()=>finish(Error('Audio Kokoro non riproducibile'));audio.play().catch(finish);
-   });
-   completed=true;
- }catch(e){if(voiceCurrent(generation)){kokoroStatus('Dedica non letta: '+e.message,'offline');spotifyStatus('Kokoro: '+e.message)}}
- finally{if(voiceCurrent(generation)){
-   stopKokoroAudio();
-   try{if(ducked){if(completed)await voiceWait(500);if(voiceCurrent(generation))await fadeDedication(DEDICATION_MUSIC,1,generation)}}catch(e){console.warn(e);await setDedicationVolume(1,generation).catch(()=>{})}
-   if(voiceCurrent(generation))speakingDedication=false;
- }}
-}
-let checkingPlayer=false;setInterval(async()=>{if(!isDj||!started||checkingPlayer||!spotifyPlayer||!deviceId)return;checkingPlayer=true;try{observePlayback(await spotifyPlayer.getCurrentState())}catch(e){console.warn(e)}finally{checkingPlayer=false}},400);
+async function announceBetweenPlaylistTracks(){if(!playlistMode||announcing||!started)return;const track=currently,wasSelecting=selectingNext;selectingNext=true;try{const ok=await playAnnouncement();if(!started||!playlistMode)return;currently=track;currentlyRequestId=null;manualPaused=false;endedLock=false;observedTrack=false;await sdkCall('Volume Spotify',()=>spotifyPlayer.setVolume(1));await sdkCall('Ripresa Spotify',()=>spotifyPlayer.resume());const state=await sdkCall('Stato Spotify',()=>spotifyPlayer.getCurrentState()).catch(()=>null);if(track){$('cover').classList.remove('empty-cover');$('cover').src=track.cover_url;$('nowTitle').textContent=track.title;$('nowArtist').textContent=track.artist;$('nowRequester').textContent='Musica casuale'}if(state){observePlayback(state);void syncPlayback(state.position,!state.paused)}if(ok)spotifyStatus('Annuncio completato. Playlist ripresa.')}catch(e){spotifyStatus('Ripresa playlist: '+e.message)}finally{selectingNext=wasSelecting;void sdkCall('Ripristino volume',()=>spotifyPlayer.setVolume(1)).catch(()=>{})}}
+let checkingPlayer=false;setInterval(async()=>{if(!isDj||!started||checkingPlayer||!spotifyPlayer||!deviceId)return;checkingPlayer=true;try{observePlayback(await sdkCall('Stato Spotify',()=>spotifyPlayer.getCurrentState()))}catch(e){console.warn(e)}finally{checkingPlayer=false}},400);
 setInterval(()=>{if(started&&currently&&!manualPaused&&endAt&&Date.now()>=endAt)triggerNext()},100);
 setInterval(()=>{if(isDj){if(!started)return;void prepareFallback();if(currently&&!announcing)void syncPlayback(lastPosition,lastPlaying);else if(!playlistMode&&!announcing&&!selectingNext&&Date.now()>=nextRetryAt)void nextSong()}},2000);
 setInterval(()=>{if(isDj){refreshQueue()}},2500);
