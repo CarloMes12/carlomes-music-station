@@ -24,7 +24,7 @@ set "VP=%ROOT%\venv\Scripts\python.exe"
 "%VP%" -c "import sys; assert sys.version_info[:2] == (3,12)" || goto fail
 echo [3/5] Installazione librerie - attendere...
 "%VP%" -m pip install --upgrade pip || goto fail
-"%VP%" -m pip install "kokoro==0.9.4" soundfile "misaki[espeak]" fastapi uvicorn || goto fail
+"%VP%" -m pip install "kokoro==0.9.4" soundfile "misaki[espeak]" fastapi uvicorn edge-tts || goto fail
 echo [4/5] Download server Carlo.Mes...
 curl.exe --fail --location --retry 3 --output "%ROOT%\music_station_server.py.new" "https://raw.githubusercontent.com/CarloMes12/carlomes-music-station/main/kokoro/music_station_server.py" || goto fail
 move /y "%ROOT%\music_station_server.py.new" "%ROOT%\music_station_server.py" >nul || goto fail
