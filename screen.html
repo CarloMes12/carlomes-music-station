@@ -79,8 +79,42 @@ function renderDedication(p){
  }
 }
 const playerLogo='Logo%20sito%20nero.png?v=5377c393ba34';
-function renderPlay(p){lastPlayback=p;renderDedication(p);$('playerBrand').classList.toggle('hidden',!p?.track_id);if(!p||!p.track_id){$('bar').style.width='0%';$('elapsed').textContent='0:00';$('duration').textContent='0:00';$('cover').src=playerLogo;$('cover').alt='Carlo.Mes Music Station';$('cover').classList.add('empty-cover');$('title').textContent='La tua serata, la tua musica';$('artist').textContent='In attesa della prossima canzone';$('requester').textContent='';$('requestCard').classList.add('hidden');$('playingLabel').textContent='CARLO.MES MUSIC STATION';return}$('cover').src=p.cover_url||playerLogo;$('cover').alt=p.cover_url?'Copertina della canzone':'Carlo.Mes Music Station';$('cover').classList.toggle('empty-cover',!p.cover_url);$('title').textContent=p.title||'Musica in riproduzione';$('artist').textContent=p.artist||'';$('requester').textContent=p.requester||'';$('requestCard').classList.toggle('hidden',!p.requester||!$('dedicationPanel').classList.contains('hidden'));$('playingLabel').textContent=p.requester?'ORA IN RIPRODUZIONE':'MUSICA DI RISERVA';updateProgress()}
-function updateProgress(){if(!connected||Date.now()-lastHeartbeat>18000||Date.now()-lastGoodRead>18000){if(connected||$('offline').classList.contains('hidden')){connected=false;$('offline').classList.remove('hidden');renderPlay(null);$('title').textContent='Regia non collegata';$('artist').textContent='In attesa del collegamento al pannello DJ';}return}if(!lastPlayback)return;let elapsed=lastPlayback.position_ms||0;if(lastPlayback.playing&&lastPlayback.updated_at)elapsed+=Math.max(0,Date.now()-Date.parse(lastPlayback.updated_at));let duration=lastPlayback.duration_ms||0;elapsed=Math.min(duration,elapsed);$('bar').style.width=(duration?100*elapsed/duration:0)+'%';$('elapsed').textContent=fmt(elapsed);$('duration').textContent=fmt(duration)}
-async function refresh(){if(refreshing)return;refreshing=true;try{const [q,p,s]=await Promise.all([sb.from('public_queue').select('id,title,requester,position').order('position',{ascending:true}),sb.from('playback').select('*').eq('id',1).maybeSingle(),sb.from('public_settings').select('requests_open').maybeSingle()]);if(!q.error){rows=q.data||[];renderQueue()}if(!p.error){lastGoodRead=Date.now();lastHeartbeat=Date.parse(p.data?.updated_at||'')||0;connected=Date.now()-lastHeartbeat<=18000;$('offline').classList.toggle('hidden',connected);if(connected)renderPlay(p.data);else{renderPlay(null);$('title').textContent='Regia non collegata';$('artist').textContent='In attesa del collegamento al pannello DJ'}}if(!s.error&&s.data){document.querySelector('.screen-slogan').textContent=s.data.requests_open?'La tua musica. Le tue dediche. La tua serata.':'Grazie per aver partecipato! Buona serata da Carlo.Mes'}}finally{refreshing=false}}
+function renderPlay(p){lastPlayback=p;renderDedication(p);$('playerBrand').classList.toggle('hidden',!p?.track_id);if(!p||!p.track_id){$('bar').style.width='0%';$('elapsed').textContent='0:00';$('duration').textContent='0:00';$('cover').src=playerLogo;$('cover').alt='Carlo.Mes Music Station';$('cover').classList.add('empty-cover');$('title').textContent='La tua serata, la tua musica';$('artist').textContent='In attesa della prossima canzone';$('requester').textContent='';$('requestCard').classList.add('hidden');$('playingLabel').textContent='CARLO.MES MUSIC STATION';return}if($('cover').getAttribute('src')!==(p.cover_url||playerLogo))$('cover').src=p.cover_url||playerLogo;$('cover').alt=p.cover_url?'Copertina della canzone':'Carlo.Mes Music Station';$('cover').classList.toggle('empty-cover',!p.cover_url);$('title').textContent=p.title||'Musica in riproduzione';$('artist').textContent=p.artist||'';$('requester').textContent=p.requester||'';$('requestCard').classList.toggle('hidden',!p.requester||!$('dedicationPanel').classList.contains('hidden'));$('playingLabel').textContent=p.requester?'ORA IN RIPRODUZIONE':'MUSICA DI RISERVA';updateProgress()}
+const CONNECTION_GRACE=60000;
+function updateConnection(){
+ connected=lastGoodRead>0&&Date.now()-lastGoodRead<=CONNECTION_GRACE&&lastHeartbeat>0&&Date.now()-lastHeartbeat<=CONNECTION_GRACE;
+ $('offline').classList.toggle('hidden',connected);
+}
+function updateProgress(){
+ updateConnection();
+ if(!lastPlayback?.track_id)return;
+ let elapsed=lastPlayback.position_ms||0;
+ if(lastPlayback.playing&&lastPlayback.updated_at)elapsed+=Math.max(0,Date.now()-Date.parse(lastPlayback.updated_at));
+ const duration=lastPlayback.duration_ms||0;elapsed=Math.min(duration,elapsed);
+ $('bar').style.width=(duration?100*elapsed/duration:0)+'%';$('elapsed').textContent=fmt(elapsed);$('duration').textContent=fmt(duration);
+}
+let readingPlayback=false;
+async function refreshPlayback(){
+ if(readingPlayback)return;readingPlayback=true;
+ try{
+  const p=await sb.from('playback').select('*').eq('id',1).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+  if(p.error||!p.data)return;
+  lastGoodRead=Date.now();
+  const stamp=Date.parse(p.data.updated_at||'')||0;
+  if(!stamp||stamp<lastHeartbeat)return;
+  lastHeartbeat=stamp;updateConnection();
+  // A stale heartbeat is not a stop command. Keep the last valid player.
+  if(connected)renderPlay(p.data);
+ }catch(e){console.warn('Playback refresh:',e)}finally{readingPlayback=false}
+}
+async function refresh(){
+ void refreshPlayback();
+ if(refreshing)return;refreshing=true;
+ try{
+ const [q,s]=await Promise.all([sb.from('public_queue').select('id,title,requester,position').order('position',{ascending:true}).abortSignal(AbortSignal.timeout(8000)),sb.from('public_settings').select('requests_open').abortSignal(AbortSignal.timeout(8000)).maybeSingle()]);
+ if(!q.error){rows=q.data||[];renderQueue()}
+ if(!s.error&&s.data)document.querySelector('.screen-slogan').textContent=s.data.requests_open?'La tua musica. Le tue dediche. La tua serata.':'Grazie per aver partecipato! Buona serata da Carlo.Mes';
+ }catch(e){console.warn('Screen refresh:',e)}finally{refreshing=false}
+}
 function updateClock(){$("clock").textContent=new Intl.DateTimeFormat("it-IT",{hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZone:"Europe/Rome"}).format(new Date())}updateClock();setInterval(updateClock,1000);document.addEventListener("contextmenu",e=>{if(e.target.closest("img"))e.preventDefault()});document.addEventListener("dragstart",e=>{if(e.target.closest("img"))e.preventDefault()});refresh();setInterval(refresh,1500);setInterval(updateProgress,500);
 </script></body></html>
