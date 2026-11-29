@@ -199,7 +199,16 @@ async function fadeDedication(from,to,g){
 async function decodeVoiceAudio(buffer,type){
  if(!buffer.byteLength)throw Error('Audio vocale vuoto');
  if(type.includes('audio/mpeg')||type.includes('audio/mp3')){
-   return new Blob([buffer],{type:'audio/mpeg'});
+   const ctx=new AudioContext();
+   try{
+    const decoded=await ctx.decodeAudioData(buffer.slice(0));
+    const n=decoded.length,channels=decoded.numberOfChannels,out=new ArrayBuffer(44+n*channels*2),v=new DataView(out);
+    const tag=(offset,s)=>{for(let i=0;i<s.length;i++)v.setUint8(offset+i,s.charCodeAt(i))};
+    tag(0,'RIFF');v.setUint32(4,out.byteLength-8,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,decoded.sampleRate,true);v.setUint32(28,decoded.sampleRate*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,n*channels*2,true);
+    const samples=Array.from({length:channels},(_,i)=>decoded.getChannelData(i));
+    for(let i=0;i<n;i++)for(let ch=0;ch<channels;ch++){const x=samples[ch][i]*1.4,a=Math.abs(x),y=a<=.85?a:.85+.149*Math.tanh((a-.85)/.149);v.setInt16(44+2*(i*channels+ch),Math.round(Math.sign(x)*y*32767),true)}
+    return new Blob([out],{type:'audio/wav'});
+   }catch(e){console.warn('Voice boost unavailable',e);return new Blob([buffer],{type:'audio/mpeg'})}finally{void ctx.close().catch(()=>{})}
  }
  return amplifyKokoro(buffer);
 }
