@@ -93,7 +93,7 @@ function updateProgress(){
  const duration=lastPlayback.duration_ms||0;elapsed=Math.min(duration,elapsed);
  $('bar').style.width=(duration?100*elapsed/duration:0)+'%';$('elapsed').textContent=fmt(elapsed);$('duration').textContent=fmt(duration);
 }
-let readingPlayback=false;
+let readingPlayback=false,idleSince=0;
 async function refreshPlayback(){
  if(readingPlayback)return;readingPlayback=true;
  try{
@@ -104,7 +104,17 @@ async function refreshPlayback(){
   if(!stamp||stamp<lastHeartbeat)return;
   lastHeartbeat=stamp;updateConnection();
   // A stale heartbeat is not a stop command. Keep the last valid player.
-  if(connected)renderPlay(p.data);
+  if(connected){
+   if(p.data.track_id){idleSince=0;renderPlay(p.data)}
+   else if(!lastPlayback?.track_id){idleSince=0;renderPlay(p.data)}
+   else {
+    // Ignore transient empty rows; only accept sustained idle after the track ends.
+    if(!idleSince)idleSince=Date.now();
+    const duration=lastPlayback.duration_ms||0;
+    const elapsed=(lastPlayback.position_ms||0)+(lastPlayback.playing?Math.max(0,Date.now()-Date.parse(lastPlayback.updated_at)):0);
+    if(Date.now()-idleSince>=12000&&(!lastPlayback.playing||elapsed>=duration))renderPlay(p.data);
+   }
+  }
  }catch(e){console.warn('Playback refresh:',e)}finally{readingPlayback=false}
 }
 async function refresh(){
