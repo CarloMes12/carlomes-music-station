@@ -1,4 +1,6 @@
 import io
+import asyncio
+import edge_tts
 import sys
 import socket
 import threading
@@ -27,6 +29,15 @@ print("Caricamento Kokoro - Nicola...", flush=True)
 pipeline = KPipeline(lang_code="i", repo_id="hexgrad/Kokoro-82M")
 lock = threading.Lock()
 
+async def edge_audio(text):
+    out = bytearray()
+    async for chunk in edge_tts.Communicate(text, "it-IT-IsabellaNeural").stream():
+        if chunk["type"] == "audio":
+            out.extend(chunk["data"])
+    if not out:
+        raise RuntimeError("Nessun audio Edge")
+    return bytes(out)
+
 def synthesize(text):
     with lock:
         chunks = [audio for _, _, audio in pipeline(text, voice="im_nicola", speed=0.95) if audio is not None]
@@ -37,8 +48,8 @@ def synthesize(text):
     return out.getvalue()
 
 if "--install" in sys.argv:
-    print("Verifica della voce Nicola...", flush=True)
-    synthesize("Benvenuti a Carlo Mes Music Station.")
+    print("Verifica della voce Isabella Neural...", flush=True)
+    asyncio.run(asyncio.wait_for(edge_audio("Benvenuti a Carlo Mes Music Station."), timeout=25))
     keypath = r"Software\Classes\carlomes-kokoro"
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, keypath) as key:
         winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "URL:Carlo.Mes Kokoro")
@@ -65,7 +76,7 @@ async def local_access(request: Request, call_next):
 
 @app.get("/")
 def health():
-    return {"online": True, "voice": "Nicola"}
+    return {"online": True, "voice": "Isabella Neural"}
 
 @app.post("/tts")
 async def tts(request: Request):
@@ -74,6 +85,11 @@ async def tts(request: Request):
     text = data.get("testo", "")
     if not isinstance(text, str) or not 1 <= len(text.strip()) <= 500:
         raise HTTPException(400, "Testo non valido")
+    try:
+        audio = await asyncio.wait_for(edge_audio(text.strip()), timeout=20)
+        return Response(audio, media_type="audio/mpeg")
+    except Exception as exc:
+        print(f"Edge non disponibile, uso Kokoro: {exc}", flush=True)
     audio = await run_in_threadpool(synthesize, text.strip())
     return Response(audio, media_type="audio/wav")
 
