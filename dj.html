@@ -178,7 +178,7 @@ function dedicationText(track){return 'Una dedica speciale da '+(track.requester
 function getDedicationAudio(text){if(kokoroCache.has(text))return kokoroCache.get(text);const task=(async()=>{const r=await fetch(kokoroUrl+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({testo:text}),signal:AbortSignal.timeout(45000)});if(!r.ok)throw Error('Kokoro: HTTP '+r.status);return decodeVoiceAudio(await r.arrayBuffer(),r.headers.get('content-type')||'')})();kokoroCache.set(text,task);task.catch(()=>{if(kokoroCache.get(text)===task)kokoroCache.delete(text)});while(kokoroCache.size>8)kokoroCache.delete(kokoroCache.keys().next().value);return task}
 function prepareDedication(){if(!started)return;const next=requests.find(r=>r.id!==currentlyRequestId);if(next?.dedication)getDedicationAudio(dedicationText(next)).catch(()=>{})}
 function stopKokoroAudio(){if(kokoroFinish)kokoroFinish();if(kokoroAudio){kokoroAudio.pause();kokoroAudio.removeAttribute('src');kokoroAudio.load();kokoroAudio=null}if(kokoroObjectUrl){URL.revokeObjectURL(kokoroObjectUrl);kokoroObjectUrl=null}}
-const KOKORO_GAIN=2.3,DEDICATION_MUSIC=0.30;
+const KOKORO_GAIN=2.3,DEDICATION_MUSIC=0.20;
 let dedicationVolumeQueue=Promise.resolve();
 const voiceWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function voiceCurrent(g){return g===voiceGeneration&&started&&!!currently}
@@ -206,7 +206,7 @@ async function decodeVoiceAudio(buffer,type){
     const tag=(offset,s)=>{for(let i=0;i<s.length;i++)v.setUint8(offset+i,s.charCodeAt(i))};
     tag(0,'RIFF');v.setUint32(4,out.byteLength-8,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,decoded.sampleRate,true);v.setUint32(28,decoded.sampleRate*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,n*channels*2,true);
     const samples=Array.from({length:channels},(_,i)=>decoded.getChannelData(i));
-    for(let i=0;i<n;i++)for(let ch=0;ch<channels;ch++){const x=samples[ch][i]*1.4,a=Math.abs(x),y=a<=.85?a:.85+.149*Math.tanh((a-.85)/.149);v.setInt16(44+2*(i*channels+ch),Math.round(Math.sign(x)*y*32767),true)}
+    for(let i=0;i<n;i++)for(let ch=0;ch<channels;ch++){const x=samples[ch][i]*1.8,a=Math.abs(x),y=a<=.85?a:.85+.149*Math.tanh((a-.85)/.149);v.setInt16(44+2*(i*channels+ch),Math.round(Math.sign(x)*y*32767),true)}
     return new Blob([out],{type:'audio/wav'});
    }catch(e){console.warn('Voice boost unavailable',e);return new Blob([buffer],{type:'audio/mpeg'})}finally{void ctx.close().catch(()=>{})}
  }
