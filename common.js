@@ -8,7 +8,7 @@ const apiUrl = CONFIG.supabaseUrl+'/functions/v1/music-api';
 async function publicApi(action,payload={}){
   const response=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'application/json','apikey':CONFIG.supabaseKey},body:JSON.stringify({action,...payload})});
   let data=await response.json().catch(()=>({error:'Risposta non valida'}));
-  if(!response.ok||data.error)throw new Error(data.error || `Errore ${response.status}`);
+  if(!response.ok||data.error){const error=new Error(data.error || `Errore ${response.status}`);error.status=response.status;error.retryAfter=Number(data.retry_after)||0;throw error}
   return data;
 }
 const clientUrl = CONFIG.siteBase;
