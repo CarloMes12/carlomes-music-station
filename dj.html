@@ -175,7 +175,7 @@ async function checkKokoro(manual=false,autoLaunch=false){const button=$('checkK
 $('downloadKokoro').onclick=()=>{const link=document.createElement('a');link.href='CarloMes_Kokoro_Installer.bat';link.download='CarloMes_Kokoro_Installer.bat';document.body.append(link);link.click();link.remove();spotifyStatus('Installer scaricato? Apri il file .bat dalla cartella Download e segui le istruzioni.');};
 $('checkKokoro').onclick=()=>{if($('checkKokoro').dataset.state==='offline'){launchKokoro();spotifyStatus('Avvio Kokoro: conferma l’apertura del programma in Chrome.')}else void checkKokoro(true)};
 function dedicationText(track){return 'Una dedica speciale da '+(track.requester||'un ascoltatore')+'. '+track.dedication}
-function getDedicationAudio(text){if(kokoroCache.has(text))return kokoroCache.get(text);const task=(async()=>{const r=await fetch(kokoroUrl+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({testo:text}),signal:AbortSignal.timeout(45000)});if(!r.ok)throw Error('Kokoro: HTTP '+r.status);return amplifyKokoro(await r.arrayBuffer())})();kokoroCache.set(text,task);task.catch(()=>{if(kokoroCache.get(text)===task)kokoroCache.delete(text)});while(kokoroCache.size>8)kokoroCache.delete(kokoroCache.keys().next().value);return task}
+function getDedicationAudio(text){if(kokoroCache.has(text))return kokoroCache.get(text);const task=(async()=>{const r=await fetch(kokoroUrl+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({testo:text}),signal:AbortSignal.timeout(45000)});if(!r.ok)throw Error('Kokoro: HTTP '+r.status);return decodeVoiceAudio(await r.arrayBuffer(),r.headers.get('content-type')||'')})();kokoroCache.set(text,task);task.catch(()=>{if(kokoroCache.get(text)===task)kokoroCache.delete(text)});while(kokoroCache.size>8)kokoroCache.delete(kokoroCache.keys().next().value);return task}
 function prepareDedication(){if(!started)return;const next=requests.find(r=>r.id!==currentlyRequestId);if(next?.dedication)getDedicationAudio(dedicationText(next)).catch(()=>{})}
 function stopKokoroAudio(){if(kokoroFinish)kokoroFinish();if(kokoroAudio){kokoroAudio.pause();kokoroAudio.removeAttribute('src');kokoroAudio.load();kokoroAudio=null}if(kokoroObjectUrl){URL.revokeObjectURL(kokoroObjectUrl);kokoroObjectUrl=null}}
 const KOKORO_GAIN=2.3,DEDICATION_MUSIC=0.30;
@@ -195,6 +195,13 @@ async function fadeDedication(from,to,g){
    if(fraction>=1)return;
    await voiceWait(50);
  }
+}
+async function decodeVoiceAudio(buffer,type){
+ if(!buffer.byteLength)throw Error('Audio vocale vuoto');
+ if(type.includes('audio/mpeg')||type.includes('audio/mp3')){
+   return new Blob([buffer],{type:'audio/mpeg'});
+ }
+ return amplifyKokoro(buffer);
 }
 function amplifyKokoro(buffer){
  const v=new DataView(buffer);
