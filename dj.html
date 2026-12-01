@@ -27,14 +27,14 @@ function persistSpotify(d){const old=storedSpotify();const v={access_token:d.acc
 async function ensureSpotifyToken(){if(!token)throw Error('Collega Spotify prima');if(Date.now()<tokenExpires-60000)return;const t=storedSpotify();if(!t?.refresh_token)throw Error('Sessione scaduta. Ricollega Spotify.');const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',refresh_token:t.refresh_token,client_id:CONFIG.spotifyClientId})});const d=await r.json();if(!r.ok){if(r.status===400||r.status===401){localStorage.removeItem('ms_sp_tokens');sessionStorage.removeItem('sp_tokens');spotifyNeedsLogin('Autorizzazione scaduta. Ricollega Spotify.')}throw Error('Aggiornamento sessione Spotify non riuscito')}persistSpotify(d)}
 window.onSpotifyWebPlaybackSDKReady=()=>{spotifyReady=true;if(isDj)initSpotify()};
 function initSpotify(){if(!spotifyReady||!token||spotifyPlayer)return;spotifyPlayer=new Spotify.Player({name:'Carlo.Mes Music Station DJ',getOAuthToken:async cb=>{try{await ensureSpotifyToken();cb(token)}catch(e){spotifyStatus(e.message)}},volume:1});spotifyPlayer.addListener('ready',({device_id})=>{deviceId=device_id;$('activate').disabled=started;$('connectSpotify').classList.add('hidden');spotifyStatus('Player pronto. Premi Avvia serata.')});spotifyPlayer.addListener('not_ready',()=>{deviceId=null;$('activate').disabled=true;spotifyStatus('Player Spotify scollegato')});for(const name of ['initialization_error','authentication_error','account_error','playback_error'])spotifyPlayer.addListener(name,({message})=>{if(name==='authentication_error')spotifyNeedsLogin('Spotify: '+message);else spotifyStatus(name+': '+message)});spotifyPlayer.addListener('player_state_changed',state=>observePlayback(state));spotifyPlayer.connect().then(ok=>{if(!ok)spotifyStatus('Impossibile connettere il player')})}
-$('activate').onclick=async()=>{if(started)return;const button=$('activate');button.disabled=true;try{if(!spotifyPlayer||!deviceId)throw Error('Attendi il collegamento del player Spotify');await spotifyPlayer.activateElement();announcementAudio.load();const cleanup=await sb.from('requests').update({status:'played'}).eq('status','playing');if(cleanup.error)throw Error('Ripristino coda: '+cleanup.error.message);await refreshQueue();started=true;void checkKokoro();prepareDedication();button.textContent='Serata avviata';await nextSong()}catch(e){started=false;button.textContent='Avvia serata';button.disabled=!deviceId;spotifyStatus(e.message)}};
+$('activate').onclick=async()=>{if(started)return;const button=$('activate');button.disabled=true;try{if(!spotifyPlayer||!deviceId)throw Error('Attendi il collegamento del player Spotify');void enableAnnouncementBoost();await spotifyPlayer.activateElement();announcementAudio.load();const cleanup=await sb.from('requests').update({status:'played'}).eq('status','playing');if(cleanup.error)throw Error('Ripristino coda: '+cleanup.error.message);await refreshQueue();started=true;void checkKokoro();prepareDedication();button.textContent='Serata avviata';await nextSong()}catch(e){started=false;button.textContent='Avvia serata';button.disabled=!deviceId;spotifyStatus(e.message)}};
 let lastPosition=0,lastPlaying=false,syncInFlight=null,pendingPlayback=null,hasPublishedTrack=false;
 function syncPlayback(position=lastPosition,playing=lastPlaying,explicitIdle=false){
  lastPosition=position;lastPlaying=playing;
  if(!currently&&!explicitIdle)return Promise.resolve();
  if(currently)hasPublishedTrack=true;
  if(explicitIdle)hasPublishedTrack=false;
- pendingPlayback={snapshot:currently?{...currently}:null,visible:dedicationVoiceActive,position,playing};
+ pendingPlayback={snapshot:announcing&&explicitIdle?{track_id:null,title:'__CARLOMES_ANNOUNCEMENT__',artist:null,cover_url:null,duration_ms:Number.isFinite(announcementAudio.duration)?Math.round(announcementAudio.duration*1000):0}:currently?{...currently}:null,visible:dedicationVoiceActive,position,playing};
  if(!syncInFlight)syncInFlight=(async()=>{
   while(pendingPlayback){
    const p=pendingPlayback;pendingPlayback=null;
@@ -169,17 +169,30 @@ function observePlayback(state){
 }
 $('skip').onclick=()=>nextSong(true).catch(e=>spotifyStatus(e.message));$('toggle').onclick=async()=>{if(announcing)return;try{const state=await spotifyPlayer?.getCurrentState();if(!state)return;manualPaused=!state.paused;if(manualPaused)endAt=0;else endAt=Date.now()+Math.max(0,(state.duration||currently?.duration_ms||0)-state.position);await spotifyPlayer.togglePlay()}catch(e){manualPaused=false;spotifyStatus(e.message)}};async function stopPlayback(){started=false;announcementCount=0;lastCountedTrack=null;playlistMode=false;playlistResumeUri=null;playlistShuffleReady=false;playlistRepeatReady=false;playlistLastId=null;nativeReserve=[];nativeNext=false;$('activate').disabled=!deviceId;$('activate').textContent='Avvia serata';await spotifyPlayer?.pause();resetDedicationVoice();currently=null;currentlyRequestId=null;await syncPlayback(0,false,true);$('cover').src='Logo%20sito%20nero.png?v=5377c393ba34';$('cover').alt='Carlo.Mes Music Station';$('cover').classList.add('empty-cover');$('nowTitle').textContent='Nessun brano in riproduzione';$('nowArtist').textContent='—';$('nowRequester').textContent='';$('bar').style.width='0%';$('elapsed').textContent='0:00';$('duration').textContent='0:00';spotifyStatus('Riproduzione interrotta')}
 announcementAudio.preload='auto';
+let announcementContext=null,announcementSource=null;
+async function enableAnnouncementBoost(){
+ try{
+  if(!announcementContext)announcementContext=new AudioContext();
+  if(announcementContext.state!=='running')await announcementContext.resume();
+  if(!announcementSource){
+   const gain=announcementContext.createGain(),compressor=announcementContext.createDynamicsCompressor();
+   gain.gain.value=2.5;compressor.threshold.value=-5;compressor.knee.value=6;compressor.ratio.value=16;compressor.attack.value=.003;compressor.release.value=.15;
+   announcementSource=announcementContext.createMediaElementSource(announcementAudio);
+   announcementSource.connect(gain);gain.connect(compressor);compressor.connect(announcementContext.destination);
+  }
+ }catch(e){console.warn('Amplificazione annuncio:',e)}
+}
 
 async function playAnnouncement(){
  if(announcing||!started)return;
  announcing=true;
  const controls=[$('skip'),$('toggle')];
  controls.forEach(b=>b.disabled=true);
- let timer=null,completed=false;
+ let timer=null,completed=false,lastAnnouncementSync=0;
  try{
    $('announcementStatus').textContent='Caricamento annuncio GitHub…';
    resetDedicationVoice();
-   await dedicationVolumeQueue.catch(()=>{});
+   await sdkCall('Ripristino audio',()=>dedicationVolumeQueue).catch(()=>{});
    await sdkCall('Volume annuncio',()=>spotifyPlayer.setVolume(0));
    await sdkCall('Pausa Spotify',()=>spotifyPlayer.pause());
    const previous=currentlyRequestId,previousTrack=currently;
@@ -200,13 +213,13 @@ async function playAnnouncement(){
      const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);announcementAudio.removeEventListener('ended',onEnd);announcementAudio.removeEventListener('error',onError);announcementAudio.removeEventListener('timeupdate',onProgress);announcementAudio.removeEventListener('loadedmetadata',onProgress);error?reject(error):resolve()};
      const onEnd=()=>finish();
      const onError=()=>finish(Error('Annuncio non riproducibile'));
-     const onProgress=()=>{const pos=announcementAudio.currentTime*1000,duration=announcementAudio.duration*1000;if(Number.isFinite(duration)&&duration>0){$('bar').style.width=Math.min(100,100*pos/duration)+'%';$('elapsed').textContent=fmt(pos);$('duration').textContent=fmt(duration)}clearTimeout(timer);timer=setTimeout(()=>finish(Error('Annuncio bloccato')),20000)};
+     const onProgress=()=>{const pos=announcementAudio.currentTime*1000,duration=announcementAudio.duration*1000;if(Date.now()-lastAnnouncementSync>=1000){lastAnnouncementSync=Date.now();void syncPlayback(pos,!announcementAudio.paused,true)}if(Number.isFinite(duration)&&duration>0){$('bar').style.width=Math.min(100,100*pos/duration)+'%';$('elapsed').textContent=fmt(pos);$('duration').textContent=fmt(duration)}clearTimeout(timer);timer=setTimeout(()=>finish(Error('Annuncio bloccato')),20000)};
      announcementAudio.addEventListener('ended',onEnd);announcementAudio.addEventListener('error',onError);announcementAudio.addEventListener('timeupdate',onProgress);announcementAudio.addEventListener('loadedmetadata',onProgress);
-     onProgress();announcementAudio.play().then(()=>$('announcementStatus').textContent='Annuncio in riproduzione').catch(finish);
+     onProgress();announcementAudio.play().then(()=>{$('announcementStatus').textContent='Annuncio in riproduzione';void syncPlayback(announcementAudio.currentTime*1000,true,true)}).catch(finish);
    });
    completed=true;$('announcementStatus').textContent='Annuncio completato';
  }catch(e){$('announcementStatus').textContent='Errore annuncio: '+e.message;spotifyStatus('Annuncio: '+e.message)}
- finally{clearTimeout(timer);announcementAudio.pause();await sdkCall('Ripristino volume',()=>spotifyPlayer?.setVolume(1)).catch(()=>{});announcing=false;controls.forEach(b=>b.disabled=false)}
+ finally{clearTimeout(timer);announcementAudio.pause();await sdkCall('Ripristino volume',()=>spotifyPlayer?.setVolume(1)).catch(()=>{});announcing=false;void syncPlayback(0,false,true);controls.forEach(b=>b.disabled=false)}
  return completed;
 }
 
