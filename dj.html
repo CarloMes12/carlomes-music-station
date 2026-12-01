@@ -135,7 +135,7 @@ async function nextSong(force=false){
  try{
   if(currently&&lastCountedTrack!==currently){lastCountedTrack=currently;announcementCount++}
   if(announcementCount>=Math.max(1,Number($('announcementEvery').value)||2)){
-   announcementCount=0;await playAnnouncement();if(!started)return;
+   announcementCount=0;void prepareFallback();await playAnnouncement();if(!started)return;
   }
   let request=requests.find(r=>r.id!==currentlyRequestId);
   if(request){await playTrack(request,true);return}
@@ -176,7 +176,7 @@ async function enableAnnouncementBoost(){
   if(announcementContext.state!=='running')await announcementContext.resume();
   if(!announcementSource){
    const gain=announcementContext.createGain(),compressor=announcementContext.createDynamicsCompressor();
-   gain.gain.value=2.5;compressor.threshold.value=-5;compressor.knee.value=6;compressor.ratio.value=16;compressor.attack.value=.003;compressor.release.value=.15;
+   gain.gain.value=5;compressor.threshold.value=-1;compressor.knee.value=3;compressor.ratio.value=20;compressor.attack.value=.003;compressor.release.value=.15;
    announcementSource=announcementContext.createMediaElementSource(announcementAudio);
    announcementSource.connect(gain);gain.connect(compressor);compressor.connect(announcementContext.destination);
   }
@@ -203,10 +203,9 @@ async function playAnnouncement(){
    $('nowTitle').textContent='Annuncio Music Station';$('nowArtist').textContent='La prossima canzone partirà automaticamente';$('nowRequester').textContent='';
    $('bar').style.width='0%';$('elapsed').textContent='0:00';$('duration').textContent='0:00';
    spotifyStatus('Annuncio in riproduzione — Spotify in pausa.');
-   await voiceWait(1000);
    if(!started)return;
-   await sdkCall('Volume annuncio',()=>spotifyPlayer.setVolume(0));
-   const pausedState=await sdkCall('Stato Spotify',()=>spotifyPlayer.getCurrentState());if(pausedState&&!pausedState.paused)await sdkCall('Pausa Spotify',()=>spotifyPlayer.pause());
+   // Spotify is already paused; restore its volume while the announcement plays.
+   const restoreVolume=sdkCall('Ripristino volume',()=>spotifyPlayer.setVolume(1)).catch(()=>{});
    announcementAudio.currentTime=0;announcementAudio.muted=false;announcementAudio.volume=1;
    await new Promise((resolve,reject)=>{
      let settled=false;
@@ -217,9 +216,9 @@ async function playAnnouncement(){
      announcementAudio.addEventListener('ended',onEnd);announcementAudio.addEventListener('error',onError);announcementAudio.addEventListener('timeupdate',onProgress);announcementAudio.addEventListener('loadedmetadata',onProgress);
      onProgress();announcementAudio.play().then(()=>{$('announcementStatus').textContent='Annuncio in riproduzione';void syncPlayback(announcementAudio.currentTime*1000,true,true)}).catch(finish);
    });
-   completed=true;$('announcementStatus').textContent='Annuncio completato';
+   completed=true;$('announcementStatus').textContent='Annuncio completato';void restoreVolume;
  }catch(e){$('announcementStatus').textContent='Errore annuncio: '+e.message;spotifyStatus('Annuncio: '+e.message)}
- finally{clearTimeout(timer);announcementAudio.pause();await sdkCall('Ripristino volume',()=>spotifyPlayer?.setVolume(1)).catch(()=>{});announcing=false;void syncPlayback(0,false,true);controls.forEach(b=>b.disabled=false)}
+ finally{clearTimeout(timer);announcementAudio.pause();if(!completed)void sdkCall('Ripristino volume',()=>spotifyPlayer?.setVolume(1)).catch(()=>{});announcing=false;if(!started)void syncPlayback(0,false,true);controls.forEach(b=>b.disabled=false)}
  return completed;
 }
 
