@@ -13,3 +13,17 @@ async function publicApi(action,payload={}){
 }
 const clientUrl = CONFIG.siteBase;
 function logo(){return `<span class="mark">♫</span><span>Carlo.Mes<small>MUSIC STATION</small></span>`}
+
+/* Shared estimated waiting times: no Spotify requests. */
+function queueWaits(rows,p,now=Date.now()){
+ const active=!!(p?.track_id||p?.title==='__CARLOMES_ANNOUNCEMENT__');
+ if(!active||!p?.playing||!p.updated_at||now-Date.parse(p.updated_at)>60000)return rows.map(()=>null);
+ const announcement=p.title==='__CARLOMES_ANNOUNCEMENT__';
+ const duration=Number(p.duration_ms)||(announcement?23000:180000);
+ let wait=Math.max(0,duration-(Number(p.position_ms)||0)-Math.max(0,now-Date.parse(p.updated_at)));
+ const every=Math.max(1,Number(p.eta_announcement_every)||5);
+ const ad=Number(p.eta_announcement_ms)||23000;
+ let count=Math.max(0,Number(p.eta_announcement_count)||0)+(announcement?0:1);
+ return rows.map(row=>{if(count>=every){wait+=ad;count=0}const result=wait;wait+=Number(row.duration_ms)||180000;count++;return result});
+}
+function queueTime(ms){if(ms===null||!Number.isFinite(ms))return '—';const s=Math.ceil(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
