@@ -6,6 +6,7 @@ const fmt = ms => {const s=Math.floor(Math.max(0,ms||0)/1000);return `${Math.flo
 const notification = (s,id='status') => {const n=$(id);if(n)n.textContent=s};
 const apiUrl = CONFIG.supabaseUrl+'/functions/v1/music-api';
 async function publicApi(action,payload={}){
+  if(action==='submit')payload={...payload,requester:formatRequester(payload.requester),dedication:formatDedication(payload.dedication)};
   const response=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'application/json','apikey':CONFIG.supabaseKey},body:JSON.stringify({action,...payload})});
   let data=await response.json().catch(()=>({error:'Risposta non valida'}));
   if(!response.ok||data.error){const error=new Error(data.error || `Errore ${response.status}`);error.status=response.status;error.retryAfter=Number(data.retry_after)||0;throw error}
@@ -27,3 +28,11 @@ function queueWaits(rows,p,now=Date.now()){
  return rows.map(row=>{if(count>=every){wait+=ad;count=0}const result=wait;wait+=Number(row.duration_ms)||180000;count++;return result});
 }
 function queueTime(ms){if(ms===null||!Number.isFinite(ms))return '—';const s=Math.ceil(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+/* Consistent Italian capitalization for guest-supplied text. */
+function formatRequester(value){
+ return String(value??'').trim().replace(/\s+/gu,' ').toLocaleLowerCase('it-IT').replace(/(^|\s)([^\p{L}\s]*)(\p{L})/gu,(_,space,prefix,letter)=>space+prefix+letter.toLocaleUpperCase('it-IT'));
+}
+function formatDedication(value){
+ return String(value??'').trim().toLocaleLowerCase('it-IT').replace(/(^|[.!?]+\s*)([^\p{L}.!?]*)(\p{L})/gu,(_,boundary,prefix,letter)=>boundary+prefix+letter.toLocaleUpperCase('it-IT'));
+}
