@@ -195,7 +195,7 @@ async function enableAnnouncementBoost(){
   if(announcementContext.state!=='running')await announcementContext.resume();
   if(!announcementSource){
    const gain=announcementContext.createGain(),compressor=announcementContext.createDynamicsCompressor();
-   gain.gain.value=6;compressor.threshold.value=-18;compressor.knee.value=6;compressor.ratio.value=4;compressor.attack.value=.003;compressor.release.value=.12;
+   gain.gain.value=4;compressor.threshold.value=-18;compressor.knee.value=6;compressor.ratio.value=4;compressor.attack.value=.003;compressor.release.value=.12;
    announcementSource=announcementContext.createMediaElementSource(announcementAudio);
    const makeup=announcementContext.createGain(),limiter=announcementContext.createDynamicsCompressor();makeup.gain.value=3;limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.001;limiter.release.value=.08;announcementSource.connect(gain);gain.connect(compressor);compressor.connect(makeup);makeup.connect(limiter);limiter.connect(announcementContext.destination);
   }
