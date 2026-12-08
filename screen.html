@@ -181,7 +181,7 @@ const lyricCache=new Map();let lyricScrollAnimation=null;
 function parseLrc(raw){const rows=[];const offset=Number(String(raw||'').match(/\[offset:([+-]?\d+)\]/i)?.[1]||0);for(const line of String(raw||'').split(/\r?\n/)){const tags=[...line.matchAll(/\[(\d+):(\d{2}(?:\.\d+)?)\]/g)];const value=line.replace(/\[\d+:\d{2}(?:\.\d+)?\]/g,'').trim();for(const t of tags)rows.push({ms:(Number(t[1])*60+Number(t[2]))*1000-offset,value});}return rows.filter(row=>row.value).sort((a,b)=>a.ms-b.ms)}
 function lyricsEnabled(){try{return localStorage.getItem('ms_lyrics_enabled')!=='0'}catch{return true}}
 function updateLyrics(p,elapsed){
- elapsed+=1000; // Compensate lyrics display latency only
+ elapsed+=1200; // Compensate lyrics display latency only
  const panel=document.querySelector('.screen-main');
  if(!lyricsEnabled()||!p?.track_id||isAnnouncement(p)||!!p.dedication_text||!connected){panel.classList.remove('lyrics-visible','lyrics-mode');return}
  const key=p.track_id;
@@ -205,7 +205,7 @@ function updateLyrics(p,elapsed){
  }
  $('lyricRequester').textContent=p.requester?'Richiesta da '+formatRequester(p.requester):'';
  panel.classList.add('lyrics-mode');
- const current=lyricRows[i],next=lyricRows[i+1];const active=elapsed-1000<(p.duration_ms||Infinity);panel.classList.toggle('lyrics-visible',active);
+ const current=lyricRows[i],next=lyricRows[i+1];const active=elapsed-1200<(p.duration_ms||Infinity);panel.classList.toggle('lyrics-visible',active);
 }
 
 function updateProgress(){updateQueueEta();
