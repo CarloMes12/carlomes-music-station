@@ -198,7 +198,7 @@ async function enableAnnouncementBoost(){
    const gain=announcementContext.createGain(),compressor=announcementContext.createDynamicsCompressor();
    gain.gain.value=1;compressor.threshold.value=-18;compressor.knee.value=6;compressor.ratio.value=4;compressor.attack.value=.003;compressor.release.value=.12;
    announcementSource=announcementContext.createMediaElementSource(announcementAudio);
-   const makeup=announcementContext.createGain(),limiter=announcementContext.createDynamicsCompressor();makeup.gain.value=1;limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.001;limiter.release.value=.08;announcementSource.connect(gain);gain.connect(compressor);compressor.connect(makeup);makeup.connect(limiter);const finalGain=announcementContext.createGain();finalGain.gain.value=2;limiter.connect(finalGain);finalGain.connect(announcementContext.destination);
+   const makeup=announcementContext.createGain(),limiter=announcementContext.createDynamicsCompressor();makeup.gain.value=1;limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.001;limiter.release.value=.08;announcementSource.connect(gain);gain.connect(compressor);compressor.connect(makeup);makeup.connect(limiter);const finalGain=announcementContext.createGain();finalGain.gain.value=1.5;limiter.connect(finalGain);finalGain.connect(announcementContext.destination);
   }
  }catch(e){console.warn('Amplificazione annuncio:',e)}
 }
