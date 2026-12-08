@@ -66,9 +66,26 @@ async function refreshSettings(){const {data,error}=await sb.from('public_settin
 
 let myRequest=null,myQueueRows=[],myPlayback=null,myQueueReady=false,myQueueBusy=false;
 
-function saveMyRequest(id,title){if(id===null||id===undefined)return;myRequest={id:String(id),title};myQueueRows=[];myPlayback=null;myQueueReady=false;renderMyQueue();void refreshMyQueue()}
+let watchedRequests=[];try{watchedRequests=JSON.parse(safeLoad('ms_watched_requests')||'[]').filter(x=>x&&Date.now()-x.created<86400000).slice(-30)}catch{}
+function persistWatched(){safeSave('ms_watched_requests',JSON.stringify(watchedRequests))}
+function checkUpcoming(){
+ if(document.visibilityState!=='visible'||!myQueueReady)return;
+ const p=myPlayback,now=Date.now(),stamp=Date.parse(p?.updated_at);
+ if(!p?.playing||!Number.isFinite(stamp)||now-stamp>10000)return;
+ const ad=p.title==='__CARLOMES_ANNOUNCEMENT__';
+ if(!ad&&!p.track_id)return;
+ const duration=Number(p.duration_ms);if(!(duration>0))return;
+ const pos=Math.max(0,Number(p.position_ms)||0)+Math.max(0,now-stamp);
+ const first=myQueueRows[0],watch=watchedRequests.find(x=>x.id===String(first?.id)&&!x.warned);
+ if(!watch)return;
+ const due=ad?pos>=duration/2:Math.max(0,duration-pos)<=10000&&Number(p.eta_announcement_count||0)+1<Math.max(1,Number(p.eta_announcement_every)||5);
+ if(!due)return;
+ const dialog=$('musicPopup');if(dialog.open&&dialog.dataset.kind==='error')return;
+ watch.warned=true;persistWatched();showPopup('Preparati, tocca quasi a te!','La tua canzone “'+watch.title+'” sta per iniziare. Preparati a cantare e ballare!','info');
+}
+function saveMyRequest(id,title){if(id===null||id===undefined)return;myRequest={id:String(id),title};watchedRequests=watchedRequests.filter(x=>x.id!==String(id));watchedRequests.push({id:String(id),title,created:Date.now(),warned:false});persistWatched();myQueueRows=[];myPlayback=null;myQueueReady=false;renderMyQueue();void refreshMyQueue()}
 function renderMyQueue(){if(!myRequest||!$('musicPopup').open||$('musicPopup').dataset.kind!=='success')return;$('myQueue').hidden=false;const i=myQueueRows.findIndex(r=>String(r.id)===myRequest.id);if(!myQueueReady){$('myQueuePosition').textContent='Aggiornamento della posizione…';$('myQueueWait').textContent='';return}if(String(myPlayback?.eta_request_id)===myRequest.id&&myPlayback?.track_id){$('myQueuePosition').textContent='È il tuo turno!';$('myQueueWait').textContent='La tua canzone è in riproduzione';return}if(i<0){$('myQueuePosition').textContent='La richiesta non è più in attesa.';$('myQueueWait').textContent='';return}$('myQueuePosition').textContent='Posizione '+(i+1)+' · '+i+(i===1?' richiesta prima della tua':' richieste prima della tua');const w=queueWaits(myQueueRows,myPlayback)[i];$('myQueueWait').textContent=w===null?'Attesa non stimabile al momento':'Attesa stimata: '+queueTime(w)}
-async function refreshMyQueue(){if(!myRequest||myQueueBusy||!$('musicPopup').open||$('musicPopup').dataset.kind!=='success')return;const requestId=myRequest.id;myQueueBusy=true;try{const [q,p]=await Promise.all([sb.from('public_queue_eta').select('id,position,duration_ms').order('position',{ascending:true}).abortSignal(AbortSignal.timeout(8000)),sb.from('playback').select('*').eq('id',1).maybeSingle().abortSignal(AbortSignal.timeout(8000))]);if(myRequest?.id!==requestId)return;if(!q.error&&!p.error){myQueueRows=q.data||[];myPlayback=p.data;myQueueReady=true}else{myQueueReady=false}renderMyQueue()}catch{myQueueReady=false;renderMyQueue()}finally{myQueueBusy=false}}
-$('musicPopup').addEventListener('close',()=>{myRequest=null;myQueueReady=false;$('myQueue').hidden=true});setInterval(refreshMyQueue,5000);setInterval(renderMyQueue,1000);
+async function refreshMyQueue(){if(myQueueBusy||(!myRequest&&!watchedRequests.some(x=>!x.warned))||document.visibilityState!=='visible')return;myQueueBusy=true;try{const [q,p]=await Promise.all([sb.from('public_queue_eta').select('id,position,duration_ms').order('position',{ascending:true}).abortSignal(AbortSignal.timeout(8000)),sb.from('playback').select('*').eq('id',1).maybeSingle().abortSignal(AbortSignal.timeout(8000))]);if(!q.error&&!p.error){myQueueRows=q.data||[];myPlayback=p.data;myQueueReady=true;watchedRequests=watchedRequests.filter(x=>myQueueRows.some(r=>String(r.id)===x.id));persistWatched();checkUpcoming()}else{myQueueReady=false}renderMyQueue()}catch{myQueueReady=false;renderMyQueue()}finally{myQueueBusy=false}}
+$('musicPopup').addEventListener('close',()=>{myRequest=null;myQueueReady=false;$('myQueue').hidden=true});setInterval(refreshMyQueue,3000);setInterval(()=>{renderMyQueue();checkUpcoming()},1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refreshMyQueue()});void refreshMyQueue();
 setInterval(()=>{const n=cooldownRemaining();$('cooldownTime').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');$('cooldownArc').setAttribute('stroke-dasharray',String(483.8*(cooldownSeconds?Math.min(1,n/cooldownSeconds):0))+' 483.8');updateSearchButton();updateButtons();if(n>0&&requestsOpen)$('searchButton').textContent='Attendi '+$('cooldownTime').textContent;},1000);
 </script></body></html>
