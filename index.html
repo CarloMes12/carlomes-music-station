@@ -39,7 +39,8 @@ body{background:radial-gradient(ellipse at 5% 10%,#2b637559,transparent 48%),rad
 .client-wrap #personalize:not(.hidden),.client-wrap #dedicationStep:not(.hidden),.client-wrap #confirmedTrack:not(.hidden){animation:clientStepIn .3s ease-out both}
 .client-wrap #results .song-result-enter{animation:clientResultIn .24s ease-out both;animation-delay:var(--result-delay,0ms)}
 .client-wrap .song-choice .choice-tick{transition:background .18s ease,color .18s ease,box-shadow .18s ease}
-.client-wrap .song-choice.track-choice .choice-tick{background:#ffc52b;color:#172333;box-shadow:0 0 12px #ffc52b35}
+.client-wrap .song-choice .choice-tick{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border-radius:50%;font-size:18px;line-height:1;color:#cce4ec;background:#ffffff0a;border:1px solid #a7d3e42b}
+.client-wrap .song-choice.track-choice .choice-tick{background:#65b89f26;color:#b5f1dc;border-color:#65b89f88;box-shadow:none}
 .client-wrap button:focus-visible{outline:2px solid #ffc52b;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){
 .client-wrap #personalize:not(.hidden),.client-wrap #dedicationStep:not(.hidden),.client-wrap #confirmedTrack:not(.hidden),.client-wrap #results .song-result-enter{animation:none}
