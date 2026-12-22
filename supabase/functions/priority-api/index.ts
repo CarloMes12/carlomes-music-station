@@ -8,7 +8,7 @@ const tag = "music_priority_mkqjznta";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"content-type, authorization, apikey, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const json = (body:unknown,status=200) => new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
-const env = (key:string) => Deno.env.get(key) || "";
+const env = (key:string) => (Deno.env.get(key) || "").trim();
 const db = createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
 const rpc = async (name:string, args:Record<string,unknown>) => {
  const {data,error}=await db.rpc(name,args);
@@ -44,7 +44,7 @@ Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return fail(405,"Metodo non consentito");
  const stripeKey=env("PRIORITY_STRIPE_KEY"), webhookSecret=env("PRIORITY_WEBHOOK_SECRET");
- if(!stripeKey.startsWith("rk_live_") || !webhookSecret.startsWith("whsec_"))return fail(503,"Pagamenti non ancora disponibili");
+ if(!/^([rs]k)_live_/.test(stripeKey) || !webhookSecret.startsWith("whsec_"))return fail(503,"Pagamenti non ancora disponibili");
  const stripe=stripeClient();
  const signature=req.headers.get("stripe-signature");
  if(signature){
@@ -84,7 +84,7 @@ Deno.serve(async req=>{
    }
   }else{
    session=await stripe.checkout.sessions.create({
-    mode:"payment",line_items:[{quantity:1,price_data:{currency:"eur",product,unit_amount:order.amount_cents}}],
+    mode:"payment",integration_identifier:tag,line_items:[{quantity:1,price_data:{currency:"eur",product,unit_amount:order.amount_cents}}],
     ...(order.discount?{discounts:[{promotion_code:env("PRIORITY_PROMO_ID")}]}:{}),
     automatic_tax:{enabled:false},metadata,payment_intent_data:{metadata},
     success_url:site+"?priority=return",cancel_url:site+"?priority=cancel"
