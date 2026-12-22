@@ -28,7 +28,7 @@ create or replace view public.public_settings as select requests_open,cooldown_s
 -- Existing views intentionally publish only the listed fields, never device ids or Stripe records.
 -- Checkout uses a high-entropy device UUID already privately issued by the guest site.
 create or replace function public.priority_begin(rid uuid,did uuid,use_discount boolean) returns jsonb
-language plpgsql security invoker set search_path='' as $$
+language plpgsql security definer set search_path='' as $
 declare r public.requests%rowtype; o public.priority_orders%rowtype; s public.settings%rowtype;
 begin
  perform pg_advisory_xact_lock(81023651);
@@ -49,7 +49,7 @@ begin
  return to_jsonb(o);
 end $$;
 create or replace function public.priority_finalize(oid uuid,sid text,pi text,amount integer,zero_verified boolean) returns jsonb
-language plpgsql security invoker set search_path='' as $$
+language plpgsql security definer set search_path='' as $
 declare o public.priority_orders%rowtype; r public.requests%rowtype;
 begin
  perform pg_advisory_xact_lock(81023651);
@@ -76,9 +76,20 @@ revoke all on function public.priority_begin(uuid,uuid,boolean) from public,anon
 revoke all on function public.priority_finalize(uuid,text,text,integer,boolean) from public,anon,authenticated;
 grant execute on function public.priority_begin(uuid,uuid,boolean) to service_role;
 grant execute on function public.priority_finalize(uuid,text,text,integer,boolean) to service_role;
+create or replace function public.priority_status(rid uuid,did uuid) returns jsonb
+language plpgsql security definer set search_path='' as $
+declare r public.requests%rowtype; o public.priority_orders%rowtype;
+begin
+ select * into r from public.requests where id=rid and device_id=did;
+ if not found then return null; end if;
+ select * into o from public.priority_orders where request_id=rid order by created_at desc limit 1;
+ return jsonb_build_object('state',coalesce(o.state,'none'),'priority',r.priority_at is not null);
+end $;
+revoke all on function public.priority_status(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.priority_status(uuid,uuid) to service_role;
 -- Both queue selection and fulfillment share the same transaction lock.
 create or replace function public.priority_claim_next(chosen uuid default null) returns jsonb
-language plpgsql security invoker set search_path='' as $$
+language plpgsql security invoker set search_path='' as $
 declare r public.requests%rowtype; first_row public.requests%rowtype;
 begin
  if not public.is_dj() then raise exception 'Non autorizzato'; end if;
@@ -99,6 +110,7 @@ grant execute on function public.priority_claim_next(uuid) to authenticated;
 -- Prevent a stale regia from removing a confirmed priority request.
 create or replace function public.priority_protect_request() returns trigger language plpgsql set search_path='' as $
 begin
+ if current_user in ('anon','authenticated') and new.priority_at is distinct from old.priority_at then raise exception 'Priorità assegnata solo dal server'; end if;
  if old.priority_at is not null and old.status='pending' and new.status='rejected' then raise exception 'Richiesta prioritaria: riprodurla prima di rimuoverla'; end if;
  return new;
 end $;
