@@ -3,7 +3,6 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const site = "https://carlomes12.github.io/carlomes-music-station/";
 const origin = new URL(site).origin;
-const product = "carlomes_music_station_priority";
 const tag = "music_priority_mkqjznta";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"content-type, authorization, apikey, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
@@ -111,10 +110,13 @@ Deno.serve(async req=>{
     return fail(409,"Sessione terminata. Aggiorna lo stato della tua richiesta.");
    }
   }else{
+   const title=String(order.track_title??"").trim();
+   if(!title)throw new Error("Missing track title");
+   const checkoutTitle=Array.from("Carlo.Mes Music Station — "+title).slice(0,250).join("");
    session=await stripe.checkout.sessions.create({
-    mode:"payment",integration_identifier:tag,line_items:[{quantity:1,price_data:{currency:"eur",product,unit_amount:order.amount_cents}}],
+    mode:"payment",integration_identifier:tag,line_items:[{quantity:1,price_data:{currency:"eur",product_data:{name:checkoutTitle,description:"Priorità per una richiesta musicale già in coda, dopo il brano in corso e le altre richieste prioritarie."},unit_amount:order.amount_cents}}],
     allow_promotion_codes:true,name_collection:{individual:{enabled:true,optional:true}},
-    automatic_tax:{enabled:false},metadata,payment_intent_data:{metadata},
+    automatic_tax:{enabled:false},metadata,payment_intent_data:{metadata,description:checkoutTitle},
     success_url:site+"?priority=return",cancel_url:site+"?priority=cancel"
    },{idempotencyKey:"priority-"+order.id});
    const {error:e}=await db.from("priority_orders").update({stripe_session_id:session.id}).eq("id",order.id).is("stripe_session_id",null);
