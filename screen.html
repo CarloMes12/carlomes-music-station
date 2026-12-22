@@ -144,6 +144,13 @@ body{background:radial-gradient(ellipse at 8% 18%,#2b5c704f,transparent 48%),rad
 @keyframes announcementLogoPulse{0%,100%{scale:1;filter:drop-shadow(0 0 7px #ffc52b16)}50%{scale:1.027;filter:drop-shadow(0 0 18px #ffc52b48)}}
 .screen .announcement-mode #cover.empty-cover{animation:announcementLogoPulse 3.4s ease-in-out infinite!important}
 @media(prefers-reduced-motion:reduce){.screen .announcement-mode #cover.empty-cover{animation:none!important}}
+
+/* Dedication timing is driven by the playback clock, not animation completion. */
+@keyframes dedicationDismiss{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.965)}}
+@keyframes dedicationReveal{from{opacity:0;transform:translateY(7px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.screen #dedicationPanel.dedication-exit{animation:dedicationDismiss .45s ease-in-out both!important}
+.screen #requestCard.dedication-reveal,.screen #lyricsPanel.dedication-reveal{animation:dedicationReveal .46s ease-out backwards}
+@media(prefers-reduced-motion:reduce){.screen #dedicationPanel.dedication-exit,.screen #requestCard.dedication-reveal,.screen #lyricsPanel.dedication-reveal{animation:none!important}}
 </style></head><body><div class="music-float-bg" aria-hidden="true"><span style="--x:7%;--y:4%;--size:30px;--dx:8px;--dy:-12px;--rot:8deg;--duration:12s;--delay:-0s;--note-color:#92c9de">♫</span><span style="--x:44%;--y:57%;--size:47px;--dx:-9px;--dy:-13px;--rot:-9deg;--duration:13s;--delay:-3s;--note-color:#65b89f">♪</span><span style="--x:81%;--y:14%;--size:64px;--dx:10px;--dy:-14px;--rot:10deg;--duration:14s;--delay:-6s;--note-color:#628cc4">♬</span><span style="--x:21%;--y:67%;--size:81px;--dx:-11px;--dy:-15px;--rot:-11deg;--duration:15s;--delay:-9s;--note-color:#92c9de">♩</span><span style="--x:58%;--y:24%;--size:40px;--dx:12px;--dy:-16px;--rot:12deg;--duration:16s;--delay:-12s;--note-color:#65b89f">♫</span><span style="--x:95%;--y:77%;--size:57px;--dx:-13px;--dy:-17px;--rot:-13deg;--duration:17s;--delay:-15s;--note-color:#628cc4">♪</span><span style="--x:35%;--y:34%;--size:74px;--dx:14px;--dy:-18px;--rot:14deg;--duration:18s;--delay:-18s;--note-color:#92c9de">♬</span><span style="--x:72%;--y:87%;--size:33px;--dx:-15px;--dy:-19px;--rot:-15deg;--duration:19s;--delay:-2s;--note-color:#65b89f">♩</span><span style="--x:12%;--y:44%;--size:50px;--dx:16px;--dy:-20px;--rot:16deg;--duration:20s;--delay:-5s;--note-color:#628cc4">♫</span><span style="--x:49%;--y:1%;--size:67px;--dx:-17px;--dy:-21px;--rot:-17deg;--duration:21s;--delay:-8s;--note-color:#92c9de">♪</span><span style="--x:86%;--y:54%;--size:84px;--dx:18px;--dy:-22px;--rot:18deg;--duration:22s;--delay:-11s;--note-color:#65b89f">♬</span><span style="--x:26%;--y:11%;--size:43px;--dx:-19px;--dy:-23px;--rot:-8deg;--duration:12s;--delay:-14s;--note-color:#628cc4">♩</span><span style="--x:63%;--y:64%;--size:60px;--dx:20px;--dy:-24px;--rot:9deg;--duration:13s;--delay:-17s;--note-color:#92c9de">♫</span><span style="--x:3%;--y:21%;--size:77px;--dx:-21px;--dy:-25px;--rot:-10deg;--duration:14s;--delay:-1s;--note-color:#65b89f">♪</span><span style="--x:40%;--y:74%;--size:36px;--dx:22px;--dy:-26px;--rot:11deg;--duration:15s;--delay:-4s;--note-color:#628cc4">♬</span><span style="--x:77%;--y:31%;--size:53px;--dx:-23px;--dy:-27px;--rot:-12deg;--duration:16s;--delay:-7s;--note-color:#92c9de">♩</span><span style="--x:17%;--y:84%;--size:70px;--dx:24px;--dy:-28px;--rot:13deg;--duration:17s;--delay:-10s;--note-color:#65b89f">♫</span><span style="--x:54%;--y:41%;--size:87px;--dx:-8px;--dy:-29px;--rot:-14deg;--duration:18s;--delay:-13s;--note-color:#628cc4">♪</span><span style="--x:91%;--y:94%;--size:46px;--dx:9px;--dy:-30px;--rot:15deg;--duration:19s;--delay:-16s;--note-color:#92c9de">♬</span><span style="--x:31%;--y:51%;--size:63px;--dx:-10px;--dy:-12px;--rot:-16deg;--duration:20s;--delay:-0s;--note-color:#65b89f">♩</span><span style="--x:68%;--y:8%;--size:80px;--dx:11px;--dy:-13px;--rot:17deg;--duration:21s;--delay:-3s;--note-color:#628cc4">♫</span><span style="--x:8%;--y:61%;--size:39px;--dx:-12px;--dy:-14px;--rot:-18deg;--duration:22s;--delay:-6s;--note-color:#92c9de">♪</span><span style="--x:45%;--y:18%;--size:56px;--dx:13px;--dy:-15px;--rot:8deg;--duration:12s;--delay:-9s;--note-color:#65b89f">♬</span><span style="--x:82%;--y:71%;--size:73px;--dx:-14px;--dy:-16px;--rot:-9deg;--duration:13s;--delay:-12s;--note-color:#628cc4">♩</span></div><main class="screen"><header class="row between"><div class="brand"><span class="mark">♫</span><span>Carlo.Mes<small>MUSIC STATION</small></span></div><div class="screen-slogan">La tua musica. Le tue dediche.<br>La tua serata.</div><div class="screen-header-end"><span id="offline" class="chip hidden" role="status" aria-label="Regia non collegata" title="Regia non collegata"></span><time id="clock" class="screen-clock">--:--:--</time></div></header><section class="screen-main"><div class="screen-now"><section id="announcementCard" aria-live="polite"><div class="announcement-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l12 5V4L7 9H3zM7 15l2 5h3l-2-4M22 9v6"/></svg></div><span class="eyebrow">CARLO.MES MUSIC STATION</span><h1>Annuncio in corso</h1><p>Ancora qualche istante e torneremo ad ascoltare la tua musica!</p></section><div class="cover-stage"><img id="cover" draggable="false" class="cover-screen empty-cover" src="Logo%20sito%20nero.png?v=5377c393ba34" alt="Carlo.Mes Music Station"><div id="requestCard" class="request-card hidden"><span class="eyebrow">RICHIESTA DA</span><strong id="requester"></strong></div><section class="dedication-panel hidden" id="dedicationPanel" aria-live="polite" aria-label="Dedica speciale"><div class="dedication-glow"></div><div class="dedication-content"><div class="dedication-heading"><span class="dedication-heart">♥</span> UNA DEDICA SPECIALE</div><blockquote id="dedicationText" class="dedication-quote"></blockquote><div class="dedication-signature" id="dedicationFrom"></div></div></section></div><div id="lyricsSlot"><section id="lyricsPanel"><div class="lyric-line" id="lyricPrevious"></div><div id="lyricsViewport"><div id="lyricsScroll"><div class="lyric-line" id="lyricCurrent"></div><div class="lyric-line" id="lyricNext"></div><div class="lyric-line" id="lyricIncoming"></div></div></div><div class="lyric-line" id="lyricAfter"></div><div class="muted tiny" id="lyricRequester"></div></section></div><div class="player-meta"><div class="player-meta-text"><span class="eyebrow" id="playingLabel">ORA IN RIPRODUZIONE</span><h1 class="screen-title" id="title">La tua serata, la tua musica</h1><div id="artist" class="muted">In attesa della prossima canzone</div></div><img id="playerBrand" class="hidden" src="Logo%20sito%20nero.png?v=5377c393ba34" draggable="false" alt="Carlo.Mes Music Station"></div><div style="width:min(100%,560px)"><div class="progress"><div id="bar"></div></div><div class="row between muted tiny" style="padding-top:9px"><span id="elapsed">0:00</span><span id="duration">0:00</span></div></div></div><div class="screen-right"><div class="card screen-top"><div><h2 class="section-title" style="margin-bottom:5px">Scegli la prossima canzone!</h2><p class="muted" style="margin:0">Scansiona il QR e invia la tua richiesta con una dedica.</p><div class="queue-pill"><strong id="countSongs">0</strong><span id="countSongsLabel">Canzoni in coda</span></div></div><div id="qrcode" class="qr"></div></div><div class="card screen-list" id="queuePanel"><div class="eyebrow">PROSSIME RICHIESTE</div><div id="queue" style="margin-top:10px"><p class="muted">In attesa delle richieste...</p></div></div></div></section></main><script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="common.js?v=case1"></script><script>
 new QRCode($('qrcode'),{text:CONFIG.siteBase,width:360,height:360,colorDark:'#101418',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});let lastPlayback=null;let rows=[];let refreshing=false;let lastGoodRead=0;let lastHeartbeat=0;let connected=false;
 function formatScreenTitle(value){return String(value??'').trim().toLocaleLowerCase('it-IT').replace(/\p{L}/u,letter=>letter.toLocaleUpperCase('it-IT'))}
@@ -182,8 +189,8 @@ async function renderQueue(){
  if(queueOrderChanged(renderedQueueRows,rows))void renderQueue();
 }
 
-const DEDICATION_DISPLAY_MS=20000;
-let shownDedicationKey='',dedicationExpired=false,dedicationFade=null;
+const DEDICATION_DISPLAY_MS=20000,DEDICATION_FADE_MS=450;
+let shownDedicationKey='',dedicationExpired=false,dedicationFadeStarted=0,dedicationRevealPending=false;
 function fitDedication(){
  const panel=$('dedicationPanel'),quote=$('dedicationText'),cover=$('cover'),stage=panel.parentElement;
  if(panel.classList.contains('hidden'))return;
@@ -202,41 +209,42 @@ function dedicationKey(p){
 function renderDedication(p,elapsed=0){
  const panel=$('dedicationPanel'),key=dedicationKey(p);
  if(key!==shownDedicationKey){
-  if(dedicationFade){dedicationFade.cancel();dedicationFade=null}
   shownDedicationKey=key;dedicationExpired=!!key&&elapsed>=DEDICATION_DISPLAY_MS;
-  panel.classList.add('hidden');
+  dedicationFadeStarted=0;dedicationRevealPending=false;
+  panel.classList.add('hidden');panel.classList.remove('dedication-exit','dedication-appear');
   if(key&&!dedicationExpired){
    $('dedicationText').textContent='“'+formatScreenTitle(p.dedication_text)+'”';
    $('dedicationFrom').textContent=p.requester?'Da '+formatRequester(p.requester):'';if(p.priority&&p.requester)addPriorityCrown($('dedicationFrom'));
-   panel.classList.remove('hidden','dedication-appear');
+   panel.classList.remove('hidden');
    void panel.offsetWidth;panel.classList.add('dedication-appear');scheduleFit();
   }
  }
  if(!key||dedicationExpired){panel.classList.add('hidden');return false}
- if(dedicationFade)return true;
- if(elapsed<DEDICATION_DISPLAY_MS)return true;
- // Begin the fade only once, based on the actual unshifted playback position.
- if(matchMedia('(prefers-reduced-motion: reduce)').matches||typeof panel.animate!=='function'){
-  dedicationExpired=true;panel.classList.add('hidden');return false;
+ if(elapsed<DEDICATION_DISPLAY_MS&&!dedicationFadeStarted)return true;
+ const now=performance.now(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // Playback time is the hard cutoff. An animation event must never keep the dedication on screen.
+ if(reduced||elapsed>=DEDICATION_DISPLAY_MS+DEDICATION_FADE_MS||
+   (dedicationFadeStarted&&now-dedicationFadeStarted>=DEDICATION_FADE_MS)){
+  dedicationExpired=true;dedicationFadeStarted=0;dedicationRevealPending=!reduced;
+  panel.classList.add('hidden');panel.classList.remove('dedication-exit','dedication-appear');
+  return false;
  }
- const anim=panel.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.965)'}],{duration:480,easing:'ease-in-out',fill:'forwards'});
- dedicationFade=anim;
- anim.onfinish=()=>{
-  if(dedicationFade!==anim||shownDedicationKey!==key)return;
-  const cover=$('cover'),before=cover.getBoundingClientRect();
-  dedicationFade=null;dedicationExpired=true;panel.classList.add('hidden');anim.cancel();
-  // Refresh from the actual playback clock, then fade in the ordinary requester card and lyric box.
-  updateProgress();
-  const after=cover.getBoundingClientRect();
-  if(before.width&&before.height&&after.width&&after.height&&typeof cover.animate==='function'){
-   cover.animate([{transformOrigin:'top left',transform:'translate('+(before.left-after.left)+'px,'+(before.top-after.top)+'px) scale('+(before.width/after.width)+','+(before.height/after.height)+')'},{transformOrigin:'top left',transform:'none'}],{duration:460,easing:'ease-in-out'});
-  }
-  for(const node of [$('requestCard'),$('lyricsPanel')]){
-   if(node.classList.contains('hidden')||!node.getClientRects().length||(node.id==='lyricsPanel'&&!document.querySelector('.screen-main').classList.contains('lyrics-visible')))continue;
-   if(typeof node.animate==='function')node.animate([{opacity:0,transform:'translateY(7px) scale(.98)'},{opacity:1,transform:'translateY(0) scale(1)'}],{duration:460,easing:'ease-out'});
-  }
- };
+ if(!dedicationFadeStarted){
+  dedicationFadeStarted=now||0.001;
+  panel.classList.remove('dedication-appear');panel.classList.add('dedication-exit');
+ }
  return true;
+}
+function revealAfterDedication(){
+ if(!dedicationRevealPending)return;
+ dedicationRevealPending=false;
+ const main=document.querySelector('.screen-main');
+ // A fresh CSS animation starts only after the actual synchronized verse has been set.
+ const nodes=[$('requestCard')];
+ if(main.classList.contains('lyrics-visible'))nodes.push($('lyricsPanel'));
+ for(const node of nodes){
+  node.classList.remove('dedication-reveal');void node.offsetWidth;node.classList.add('dedication-reveal');setTimeout(()=>node.classList.remove('dedication-reveal'),500);
+ }
 }
 const playerLogo='Logo%20sito%20nero.png?v=5377c393ba34';
 let desiredCover='',coverRequest=0,coverFadeLayer=null;
@@ -321,6 +329,7 @@ function updateProgress(){updateQueueEta();
  const dedicationVisible=renderDedication(isAnnouncement(lastPlayback)?null:lastPlayback,elapsed);
  if(!isAnnouncement(lastPlayback))$('requestCard').classList.toggle('hidden',!lastPlayback.requester||dedicationVisible);
  updateLyrics(lastPlayback,elapsed,dedicationVisible);
+ if(!dedicationVisible)revealAfterDedication();
  $('bar').style.width=(duration?100*elapsed/duration:0)+'%';$('elapsed').textContent=fmt(elapsed);$('duration').textContent=fmt(duration);
 }
 let readingPlayback=false,idleSince=0;
