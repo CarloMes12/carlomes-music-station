@@ -31,7 +31,8 @@ async function processSession(stripe:Stripe, sessionId:string) {
  if(session.status!=="complete" || !["paid","no_payment_required"].includes(session.payment_status))return;
  const total=session.amount_total, discountAmount=session.total_details?.amount_discount??0;
  if(session.currency!=="eur" || session.mode!=="payment" || session.amount_subtotal!==order.amount_cents || total===null || total<0 || total>order.amount_cents || total!==order.amount_cents-discountAmount || (!order.checkout_promos && total!==(order.discount?0:order.amount_cents)))throw new Error("Amount mismatch");
- const zeroVerified=total===0 && discountAmount===order.amount_cents && session.payment_status==="no_payment_required";
+ // Stripe may mark a completed fully discounted session as either paid or no_payment_required.
+ const zeroVerified=total===0 && discountAmount===order.amount_cents && ["paid","no_payment_required"].includes(session.payment_status);
  const pi=typeof session.payment_intent==="string"?session.payment_intent:session.payment_intent?.id||null;
  const result=await rpc("priority_finalize",{oid:order.id,sid:session.id,pi,amount:session.amount_total,zero_verified:zeroVerified});
  if(result.state==="refund_pending"){
@@ -66,7 +67,19 @@ Deno.serve(async req=>{
   if(!uuid.test(body?.requestId||"") || !uuid.test(body?.deviceId||""))return fail(400,"Richiesta non valida");
   const owned=await rpc("priority_status",{rid:body.requestId,did:body.deviceId});
   if(!owned)return fail(404,"Richiesta non disponibile");
-  if(body.action==="status")return json(owned);
+  if(body.action==="status"){
+   const {data:order,error:e}=await db.from("priority_orders").select("id,state,paid_cents,stripe_session_id").eq("request_id",body.requestId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(e)throw e;
+   if(order?.stripe_session_id && ["open","refund_pending"].includes(order.state) && body.reconcile===true){
+    // Reconcile safely on return/back navigation even when the webhook is delayed or failed.
+    await processSession(stripe,order.stripe_session_id);
+    const fresh=await rpc("priority_status",{rid:body.requestId,did:body.deviceId});
+    const {data:updated,error:err}=await db.from("priority_orders").select("state,paid_cents").eq("id",order.id).single();
+    if(err)throw err;
+    return json({...fresh,paid_cents:updated.paid_cents});
+   }
+   return json({...owned,paid_cents:order?.paid_cents??null});
+  }
   if(body.action!=="checkout")return fail(400,"Azione non valida");
   // Promotion codes are entered, validated and applied directly in hosted Stripe Checkout.
   // Only service role can create orders. SQL checks ownership, feature switch and current position.
