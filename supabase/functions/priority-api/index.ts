@@ -29,8 +29,9 @@ async function processSession(stripe:Stripe, sessionId:string) {
   if(e) throw e; return;
  }
  if(session.status!=="complete" || !["paid","no_payment_required"].includes(session.payment_status))return;
- if(session.currency!=="eur" || session.mode!=="payment" || session.amount_subtotal!==order.amount_cents || session.amount_total!==(order.discount?0:order.amount_cents))throw new Error("Amount mismatch");
- const zeroVerified=order.discount && session.amount_total===0 && session.total_details?.amount_discount===order.amount_cents;
+ const total=session.amount_total, discountAmount=session.total_details?.amount_discount??0;
+ if(session.currency!=="eur" || session.mode!=="payment" || session.amount_subtotal!==order.amount_cents || total===null || total<0 || total>order.amount_cents || total!==order.amount_cents-discountAmount || (!order.checkout_promos && total!==(order.discount?0:order.amount_cents)))throw new Error("Amount mismatch");
+ const zeroVerified=total===0 && discountAmount===order.amount_cents && session.payment_status==="no_payment_required";
  const pi=typeof session.payment_intent==="string"?session.payment_intent:session.payment_intent?.id||null;
  const result=await rpc("priority_finalize",{oid:order.id,sid:session.id,pi,amount:session.amount_total,zero_verified:zeroVerified});
  if(result.state==="refund_pending"){
@@ -67,13 +68,27 @@ Deno.serve(async req=>{
   if(!owned)return fail(404,"Richiesta non disponibile");
   if(body.action==="status")return json(owned);
   if(body.action!=="checkout")return fail(400,"Azione non valida");
-  const code=String(body.code||"").trim().toUpperCase();
-  const discount=!!code;
-  if(discount && (!env("PRIORITY_PROMO_CODE") || code!==env("PRIORITY_PROMO_CODE").toUpperCase() || !env("PRIORITY_PROMO_ID")))return fail(400,"Codice sconto non valido");
+  // Promotion codes are entered, validated and applied directly in hosted Stripe Checkout.
   // Only service role can create orders. SQL checks ownership, feature switch and current position.
   let order;
-  try{order=await rpc("priority_begin",{rid:body.requestId,did:body.deviceId,use_discount:discount});}
+  try{order=await rpc("priority_begin",{rid:body.requestId,did:body.deviceId,use_discount:false});}
   catch(e){return fail(409,String(e instanceof Error?e.message:e))}
+  // Replace old open sessions that lack the Stripe promotion field. Never expire a completed payment.
+  if(!order.checkout_promos){
+   if(order.stripe_session_id){
+    let old=await stripe.checkout.sessions.retrieve(order.stripe_session_id);
+    if(old.status==="open"){
+     try{old=await stripe.checkout.sessions.expire(old.id)}catch{old=await stripe.checkout.sessions.retrieve(old.id)}
+    }
+    await processSession(stripe,old.id);
+    if(old.status!=="expired")return fail(409,"Controlla lo stato del pagamento precedente.");
+   }else{
+    const {error:e}=await db.from("priority_orders").update({state:"expired"}).eq("id",order.id).eq("state","open").is("stripe_session_id",null);
+    if(e)throw e;
+   }
+   order=await rpc("priority_begin",{rid:body.requestId,did:body.deviceId,use_discount:false});
+   if(!order.checkout_promos)return fail(409,"Aggiorna la pagina e riprova.");
+  }
   const metadata={integration_identifier:tag,order_id:order.id,request_id:order.request_id};
   let session:Stripe.Checkout.Session;
   if(order.stripe_session_id){
@@ -85,7 +100,7 @@ Deno.serve(async req=>{
   }else{
    session=await stripe.checkout.sessions.create({
     mode:"payment",integration_identifier:tag,line_items:[{quantity:1,price_data:{currency:"eur",product,unit_amount:order.amount_cents}}],
-    ...(order.discount?{discounts:[{promotion_code:env("PRIORITY_PROMO_ID")}]}:{}),
+    allow_promotion_codes:true,name_collection:{individual:{enabled:true,optional:true}},
     automatic_tax:{enabled:false},metadata,payment_intent_data:{metadata},
     success_url:site+"?priority=return",cancel_url:site+"?priority=cancel"
    },{idempotencyKey:"priority-"+order.id});
