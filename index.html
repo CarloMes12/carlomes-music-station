@@ -182,10 +182,19 @@ function saveMyRequest(id,title){if(id===null||id===undefined)return;priorityRes
 function renderMyQueue(){renderPriorityOffer();if(!myRequest||!$('musicPopup').open||$('musicPopup').dataset.kind!=='success')return;$('myQueue').hidden=false;const i=myQueueRows.findIndex(r=>String(r.id)===myRequest.id);if(!myQueueReady){$('myQueuePosition').textContent='Aggiornamento della posizione…';$('myQueueWait').textContent='';return}if(String(myPlayback?.eta_request_id)===myRequest.id&&myPlayback?.track_id){$('myQueuePosition').textContent='È il tuo turno!';$('myQueueWait').textContent='La tua canzone è in riproduzione';return}if(i<0){$('myQueuePosition').textContent='La richiesta non è più in attesa.';$('myQueueWait').textContent='';return}$('myQueuePosition').textContent='Posizione '+(i+1)+' · '+i+(i===1?' richiesta prima della tua':' richieste prima della tua');const w=queueWaits(myQueueRows,myPlayback)[i];$('myQueueWait').textContent=w===null?'Attesa non stimabile al momento':'Attesa stimata: '+queueTime(w)}
 async function refreshMyQueue(){if(myQueueBusy||(!myRequest&&!watchedRequests.length&&!clientPopupRequestId)||document.visibilityState!=='visible')return;myQueueBusy=true;try{const [q,p]=await Promise.all([sb.from('public_queue_eta').select('id,position,duration_ms,priority_at,created_at').order('priority_at',{ascending:true,nullsFirst:false}).order('position',{ascending:true}).order('created_at',{ascending:true}).order('id',{ascending:true}).abortSignal(AbortSignal.timeout(8000)),sb.from('playback').select('*').eq('id',1).maybeSingle().abortSignal(AbortSignal.timeout(8000))]);if(!q.error&&!p.error){myQueueRows=q.data||[];myPlayback=p.data;myQueueReady=true;watchedRequests=watchedRequests.filter(x=>myQueueRows.some(r=>String(r.id)===x.id));persistWatched();checkRequestPopupPlayback();checkUpcoming()}else{myQueueReady=false}renderMyQueue()}catch{myQueueReady=false;renderMyQueue()}finally{myQueueBusy=false}}
 $('musicPopup').addEventListener('close',()=>{$('myQueue').hidden=true;renderPriorityOffer()});setInterval(refreshMyQueue,3000);
+// For the second queued song, leave at least one minute to finish Checkout.
+function priorityHasTime(position,p,now=Date.now()){
+ if(position>=2)return true;
+ if(position!==1||!p?.track_id||p.title==='__CARLOMES_ANNOUNCEMENT__')return false;
+ const stamp=Date.parse(p.updated_at),duration=Number(p.duration_ms);
+ if(!Number.isFinite(stamp)||now-stamp>15000||stamp-now>15000||!(duration>0))return false;
+ const elapsed=Math.max(0,Number(p.position_ms)||0)+(p.playing?Math.max(0,now-stamp):0);
+ return duration-elapsed>60000;
+}
 function priorityEligible(id){
  if(!myQueueReady||!priorityEnabled||!requestsOpen||!id)return false;
  const i=myQueueRows.findIndex(r=>String(r.id)===String(id));
- return i>0&&!myQueueRows[i].priority_at&&myQueueRows.slice(0,i).some(r=>!r.priority_at)&&String(myPlayback?.eta_request_id||'')!==String(id);
+ return i>0&&!myQueueRows[i].priority_at&&myQueueRows.slice(0,i).some(r=>!r.priority_at)&&String(myPlayback?.eta_request_id||'')!==String(id)&&priorityHasTime(i,myPlayback);
 }
 function priorityMoney(cents){return (Number(cents)/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'})}
 function paidPriority(){return ['fulfilled','not_needed'].includes(priorityResult)}
