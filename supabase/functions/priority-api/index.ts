@@ -36,7 +36,7 @@ async function processSession(stripe:Stripe, sessionId:string) {
  if(result.state==="refund_pending"){
   const refund=await stripe.refunds.create({payment_intent:result.stripe_payment_intent},{idempotencyKey:"priority-refund-"+result.id});
   if(refund.status!=="succeeded" && refund.status!=="pending")throw new Error("Refund unsuccessful");
-  const {error:e}=await db.from("priority_orders").update({state:"refunded",refund_id:refund.id}).eq("id",result.id).eq("state","refund_pending");
+  const {error:e}=await db.from("priority_orders").update({state:refund.status==="succeeded"?"refunded":"refund_pending",refund_id:refund.id}).eq("id",result.id).eq("state","refund_pending");
   if(e)throw e;
  }
 }
@@ -63,13 +63,9 @@ Deno.serve(async req=>{
  try{
   const body=await req.json();
   if(!uuid.test(body?.requestId||"") || !uuid.test(body?.deviceId||""))return fail(400,"Richiesta non valida");
-  const {data:owned,error}=await db.from("requests").select("id,status,priority_at").eq("id",body.requestId).eq("device_id",body.deviceId).maybeSingle();
-  if(error || !owned)return fail(404,"Richiesta non disponibile");
-  if(body.action==="status"){
-   const {data:order,error:e}=await db.from("priority_orders").select("state,paid_cents").eq("request_id",owned.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
-   if(e)throw e;
-   return json({state:order?.state||"none",priority:!!owned.priority_at});
-  }
+  const owned=await rpc("priority_status",{rid:body.requestId,did:body.deviceId});
+  if(!owned)return fail(404,"Richiesta non disponibile");
+  if(body.action==="status")return json(owned);
   if(body.action!=="checkout")return fail(400,"Azione non valida");
   const code=String(body.code||"").trim().toUpperCase();
   const discount=!!code;
@@ -91,8 +87,7 @@ Deno.serve(async req=>{
     mode:"payment",line_items:[{quantity:1,price_data:{currency:"eur",product,unit_amount:order.amount_cents}}],
     ...(order.discount?{discounts:[{promotion_code:env("PRIORITY_PROMO_ID")}]}:{}),
     automatic_tax:{enabled:false},metadata,payment_intent_data:{metadata},
-    success_url:site+"?priority=return",cancel_url:site+"?priority=cancel",
-    expires_at:Math.floor(Date.now()/1000)+1800+60
+    success_url:site+"?priority=return",cancel_url:site+"?priority=cancel"
    },{idempotencyKey:"priority-"+order.id});
    const {error:e}=await db.from("priority_orders").update({stripe_session_id:session.id}).eq("id",order.id).is("stripe_session_id",null);
    if(e)throw e;
