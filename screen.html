@@ -168,14 +168,14 @@ let fitFrame=0;function scheduleFit(){cancelAnimationFrame(fitFrame);fitFrame=re
 window.addEventListener('resize',scheduleFit);document.fonts?.ready.then(scheduleFit);if(window.ResizeObserver){const ro=new ResizeObserver(scheduleFit);ro.observe($('dedicationPanel').parentElement);ro.observe($('dedicationPanel'));ro.observe($('cover'))} $('cover').addEventListener('load',scheduleFit);
 function renderDedication(p){
  const hasMessage=!!(p?.track_id&&typeof p?.dedication_text==='string'&&formatScreenTitle(p.dedication_text));
- const key=hasMessage?p.track_id+'|'+p.dedication_text+'|'+(p.requester||''):'';
+ const key=hasMessage?p.track_id+'|'+p.dedication_text+'|'+(p.requester||'')+'|'+!!p.priority:'';
 
  $('dedicationPanel').classList.toggle('hidden',!hasMessage);
  if(!hasMessage){shownDedicationKey='';return}
  if(key!==shownDedicationKey){
   shownDedicationKey=key;
   $('dedicationText').textContent='“'+formatScreenTitle(p.dedication_text)+'”';
-  $('dedicationFrom').textContent=p.requester?'Da '+formatRequester(p.requester):'';
+  $('dedicationFrom').textContent=p.requester?'Da '+formatRequester(p.requester):'';if(p.priority&&p.requester)addPriorityCrown($('dedicationFrom'));
   $('dedicationPanel').classList.remove('dedication-appear');
   void $('dedicationPanel').offsetWidth;
   $('dedicationPanel').classList.add('dedication-appear');scheduleFit();
