@@ -153,7 +153,35 @@ function animateNewQueueLine(line){
  line.animate([{opacity:.15,transform:'translateX(7px)'},{opacity:1,transform:'translateX(0)'}],{duration:420,easing:'ease-out'});
 }
 function addPriorityCrown(el,after=false){const crown=document.createElement('span');crown.title='Richiesta prioritaria';crown.setAttribute('role','img');crown.setAttribute('aria-label','Richiesta prioritaria');crown.style.cssText='display:inline-block;width:1.04em;height:.79em;margin-right:.27em;vertical-align:-.03em;background:linear-gradient(145deg,#fff1ad 0%,#f6d477 44%,#b8842e 100%);clip-path:polygon(0 10%,27% 47%,50% 0,73% 47%,100% 10%,87% 90%,13% 90%);filter:drop-shadow(0 0 3px #f4cb7777);';if(after){crown.style.marginRight='0';crown.style.marginLeft='.27em';el.append(crown)}else el.prepend(crown)}
-function renderQueue(){const oldIds=previousQueueIds;previousQueueIds=new Set(rows.map(r=>String(r.id)));$('countSongs').textContent=rows.length;$('queue').replaceChildren();if(!rows.length){$('queue').innerHTML='<p class="muted">La coda è vuota.<br>Scansiona il QR code e scegli la tua canzone!</p>';return}rows.forEach((r,i)=>{const line=document.createElement('div');line.className='queue-line';for(const val of [String(i+1),'—',formatRequester(r.requester),formatScreenTitle(r.title)]){const span=document.createElement('span');span.textContent=val;line.append(span)}if(r.priority_at)addPriorityCrown(line.children[2],true);line.children[1].className='queue-eta';line.children[1].dataset.index=i;$('queue').append(line);const panel=$('queuePanel');if(line.getBoundingClientRect().bottom>panel.getBoundingClientRect().bottom-parseFloat(getComputedStyle(panel).paddingBottom))line.remove();else if(oldIds&&!oldIds.has(String(r.id)))animateNewQueueLine(line)})}
+function drawQueue(snapshot,suppressEntry=false){renderedQueueRows=snapshot;const oldIds=previousQueueIds;previousQueueIds=new Set(snapshot.map(r=>String(r.id)));$('countSongs').textContent=snapshot.length;$('queue').replaceChildren();if(!snapshot.length){$('queue').innerHTML='<p class="muted">La coda è vuota.<br>Scansiona il QR code e scegli la tua canzone!</p>';return}snapshot.forEach((r,i)=>{const line=document.createElement('div');line.className='queue-line';for(const val of [String(i+1),'—',formatRequester(r.requester),formatScreenTitle(r.title)]){const span=document.createElement('span');span.textContent=val;line.append(span)}if(r.priority_at)addPriorityCrown(line.children[2],true);line.children[1].className='queue-eta';line.children[1].dataset.index=i;$('queue').append(line);const panel=$('queuePanel');if(line.getBoundingClientRect().bottom>panel.getBoundingClientRect().bottom-parseFloat(getComputedStyle(panel).paddingBottom))line.remove();else if(!suppressEntry&&oldIds&&!oldIds.has(String(r.id)))animateNewQueueLine(line)})}
+let renderedQueueRows=null,queueFading=false;
+function queueOrderChanged(before,after){
+ if(!before)return false;
+ const oldIds=new Set(before.map(r=>String(r.id))),newIds=new Set(after.map(r=>String(r.id)));
+ const oldCommon=before.filter(r=>newIds.has(String(r.id))).map(r=>String(r.id));
+ const newCommon=after.filter(r=>oldIds.has(String(r.id))).map(r=>String(r.id));
+ return oldCommon.some((id,i)=>id!==newCommon[i]);
+}
+async function renderQueue(){
+ if(queueFading)return;
+ const panel=$('queuePanel');
+ if(!queueOrderChanged(renderedQueueRows,rows)||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof panel.animate!=='function'){
+  drawQueue(rows.slice());return;
+ }
+ queueFading=true;
+ let fadeOut,fadeIn;
+ try{
+  fadeOut=panel.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-in',fill:'forwards'});
+  await fadeOut.finished;
+  drawQueue(rows.slice(),true);updateQueueEta();
+  fadeIn=panel.animate([{opacity:0},{opacity:1}],{duration:320,easing:'ease-out',fill:'forwards'});
+  fadeOut.cancel();
+  await fadeIn.finished;
+ }catch(e){drawQueue(rows.slice(),true);updateQueueEta()}
+ finally{fadeOut?.cancel();fadeIn?.cancel();queueFading=false}
+ if(queueOrderChanged(renderedQueueRows,rows))void renderQueue();
+}
+
 let shownDedicationKey='';
 function fitDedication(){
  const panel=$('dedicationPanel'),quote=$('dedicationText'),cover=$('cover'),stage=panel.parentElement;
@@ -220,7 +248,7 @@ function updateConnection(){
  connected=lastGoodRead>0&&Date.now()-lastGoodRead<=CONNECTION_GRACE&&lastHeartbeat>0&&Date.now()-lastHeartbeat<=CONNECTION_GRACE;
  $('offline').classList.toggle('hidden',connected);
 }
-function updateQueueEta(){const waits=queueWaits(rows,lastPlayback);for(const el of document.querySelectorAll('.queue-eta'))el.textContent=queueTime(waits[Number(el.dataset.index)]??null)}
+function updateQueueEta(){const waits=queueWaits(renderedQueueRows??rows,lastPlayback);for(const el of document.querySelectorAll('.queue-eta'))el.textContent=queueTime(waits[Number(el.dataset.index)]??null)}
 
 let lyricKey='',lyricRows=[],lyricGeneration=0,lyricIndex=-2;
 const lyricCache=new Map();let lyricScrollAnimation=null,lyricLoading=false;
