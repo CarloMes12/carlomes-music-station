@@ -52,7 +52,7 @@ function musicDialog({title,message='',kind='info',confirmText='OK',cancelText=n
     #msActionDialog .ms-dialog-icon{display:grid;place-items:center;width:66px;height:66px;margin:0 auto 17px;border-radius:22px;background:#72b9d51c;border:1px solid #72b9d54a;color:#a6e0f0;font-size:33px;font-weight:800;line-height:1}
     #msActionDialog[data-kind="success"] .ms-dialog-icon{background:#65b89f20;border-color:#65b89f66;color:#85e1c4}
     #msActionDialog[data-kind="error"] .ms-dialog-icon,#msActionDialog[data-kind="danger"] .ms-dialog-icon{background:#e6968120;border-color:#e6968155;color:#ffb6a5}
-    #msActionDialog h2{color:#f4f9fb;margin:0 0 11px;font:800 25px/1.16 Outfit,inherit;letter-spacing:-.025em}
+    #msActionDialog h2{color:#f4f9fb;margin:0 0 11px;font-family:Outfit,sans-serif;font-size:25px;font-weight:800;line-height:1.16;letter-spacing:-.025em}
     #msActionDialog p{margin:0 0 23px;color:#cbdde5;font-size:15px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
     #msActionDialog .ms-dialog-actions{display:flex;gap:10px}
     #msActionDialog button{display:block;flex:1;min-width:0;min-height:48px;padding:12px 14px;border:1px solid transparent;border-radius:15px;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;transition:filter .15s,transform .15s}
