@@ -182,7 +182,8 @@ async function renderQueue(){
  if(queueOrderChanged(renderedQueueRows,rows))void renderQueue();
 }
 
-let shownDedicationKey='';
+const DEDICATION_DISPLAY_MS=20000;
+let shownDedicationKey='',dedicationExpired=false,dedicationFade=null;
 function fitDedication(){
  const panel=$('dedicationPanel'),quote=$('dedicationText'),cover=$('cover'),stage=panel.parentElement;
  if(panel.classList.contains('hidden'))return;
@@ -194,20 +195,48 @@ function fitDedication(){
 }
 let fitFrame=0;function scheduleFit(){cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitDedication)}
 window.addEventListener('resize',scheduleFit);document.fonts?.ready.then(scheduleFit);if(window.ResizeObserver){const ro=new ResizeObserver(scheduleFit);ro.observe($('dedicationPanel').parentElement);ro.observe($('dedicationPanel'));ro.observe($('cover'))} $('cover').addEventListener('load',scheduleFit);
-function renderDedication(p){
- const hasMessage=!!(p?.track_id&&typeof p?.dedication_text==='string'&&formatScreenTitle(p.dedication_text));
- const key=hasMessage?p.track_id+'|'+p.dedication_text+'|'+(p.requester||'')+'|'+!!p.priority:'';
-
- $('dedicationPanel').classList.toggle('hidden',!hasMessage);
- if(!hasMessage){shownDedicationKey='';return}
+function dedicationKey(p){
+ return p?.track_id&&typeof p.dedication_text==='string'&&formatScreenTitle(p.dedication_text)
+  ?JSON.stringify([p.track_id,p.eta_request_id||'',p.dedication_text,p.requester||'',!!p.priority]):'';
+}
+function renderDedication(p,elapsed=0){
+ const panel=$('dedicationPanel'),key=dedicationKey(p);
  if(key!==shownDedicationKey){
-  shownDedicationKey=key;
-  $('dedicationText').textContent='“'+formatScreenTitle(p.dedication_text)+'”';
-  $('dedicationFrom').textContent=p.requester?'Da '+formatRequester(p.requester):'';if(p.priority&&p.requester)addPriorityCrown($('dedicationFrom'));
-  $('dedicationPanel').classList.remove('dedication-appear');
-  void $('dedicationPanel').offsetWidth;
-  $('dedicationPanel').classList.add('dedication-appear');scheduleFit();
+  if(dedicationFade){dedicationFade.cancel();dedicationFade=null}
+  shownDedicationKey=key;dedicationExpired=!!key&&elapsed>=DEDICATION_DISPLAY_MS;
+  panel.classList.add('hidden');
+  if(key&&!dedicationExpired){
+   $('dedicationText').textContent='“'+formatScreenTitle(p.dedication_text)+'”';
+   $('dedicationFrom').textContent=p.requester?'Da '+formatRequester(p.requester):'';if(p.priority&&p.requester)addPriorityCrown($('dedicationFrom'));
+   panel.classList.remove('hidden','dedication-appear');
+   void panel.offsetWidth;panel.classList.add('dedication-appear');scheduleFit();
+  }
  }
+ if(!key||dedicationExpired){panel.classList.add('hidden');return false}
+ if(dedicationFade)return true;
+ if(elapsed<DEDICATION_DISPLAY_MS)return true;
+ // Begin the fade only once, based on the actual unshifted playback position.
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||typeof panel.animate!=='function'){
+  dedicationExpired=true;panel.classList.add('hidden');return false;
+ }
+ const anim=panel.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.965)'}],{duration:480,easing:'ease-in-out',fill:'forwards'});
+ dedicationFade=anim;
+ anim.onfinish=()=>{
+  if(dedicationFade!==anim||shownDedicationKey!==key)return;
+  const cover=$('cover'),before=cover.getBoundingClientRect();
+  dedicationFade=null;dedicationExpired=true;panel.classList.add('hidden');anim.cancel();
+  // Refresh from the actual playback clock, then fade in the ordinary requester card and lyric box.
+  updateProgress();
+  const after=cover.getBoundingClientRect();
+  if(before.width&&before.height&&after.width&&after.height&&typeof cover.animate==='function'){
+   cover.animate([{transformOrigin:'top left',transform:'translate('+(before.left-after.left)+'px,'+(before.top-after.top)+'px) scale('+(before.width/after.width)+','+(before.height/after.height)+')'},{transformOrigin:'top left',transform:'none'}],{duration:460,easing:'ease-in-out'});
+  }
+  for(const node of [$('requestCard'),$('lyricsPanel')]){
+   if(node.classList.contains('hidden')||!node.getClientRects().length||(node.id==='lyricsPanel'&&!document.querySelector('.screen-main').classList.contains('lyrics-visible')))continue;
+   if(typeof node.animate==='function')node.animate([{opacity:0,transform:'translateY(7px) scale(.98)'},{opacity:1,transform:'translateY(0) scale(1)'}],{duration:460,easing:'ease-out'});
+  }
+ };
+ return true;
 }
 const playerLogo='Logo%20sito%20nero.png?v=5377c393ba34';
 let desiredCover='',coverRequest=0,coverFadeLayer=null;
@@ -242,7 +271,7 @@ function animateTrackMeta(){
   const anim=el.animate([{opacity:.2},{opacity:1}],{duration:480,easing:'ease-in-out'});anim.id='track-meta-fade';
  }
 }
-function renderPlay(p){const previousTrackId=lastPlayback?.track_id;const wasAnnouncement=isAnnouncement(lastPlayback);lastPlayback=p;const announcement=isAnnouncement(p),panel=document.querySelector('.screen-now');panel.classList.toggle('announcement-mode',announcement);if(wasAnnouncement!==announcement){panel.classList.remove('announcement-transition');void panel.offsetWidth;panel.classList.add('announcement-transition');}if(announcement){renderDedication(null);setScreenCover(playerLogo);$('playingLabel').textContent='CARLO.MES MUSIC STATION';$('title').textContent='Annuncio in corso';$('artist').textContent='';$('requestCard').querySelector('.eyebrow').textContent='TRA POCO';$('requester').textContent='La musica riprenderà al termine dell’annuncio.';$('requestCard').classList.remove('hidden');$('playerBrand').classList.add('hidden');updateProgress();return}$('requestCard').querySelector('.eyebrow').textContent='RICHIESTA DA';renderDedication(p);$('playerBrand').classList.toggle('hidden',!p?.track_id);if(!p||!p.track_id){updateLyrics(null,0);$('bar').style.width='0%';$('elapsed').textContent='0:00';$('duration').textContent='0:00';setScreenCover(playerLogo);$('title').textContent='La tua serata, la tua musica';$('artist').textContent='In attesa della prossima canzone';$('requester').textContent='';$('requestCard').classList.add('hidden');$('playingLabel').textContent='CARLO.MES MUSIC STATION';return}setScreenCover(p.cover_url||playerLogo);$('title').textContent=formatScreenTitle(p.title)||'Musica in riproduzione';$('artist').textContent=formatRequester(p.artist);if(previousTrackId!==p.track_id&&!wasAnnouncement)animateTrackMeta();$('requester').textContent=formatRequester(p.requester);if(p.priority&&p.requester)addPriorityCrown($('requester'));$('requestCard').classList.toggle('hidden',!p.requester||!$('dedicationPanel').classList.contains('hidden'));$('playingLabel').textContent=p.requester?'ORA IN RIPRODUZIONE':'MUSICA DI RISERVA';updateProgress()}
+function renderPlay(p){const previousTrackId=lastPlayback?.track_id;const wasAnnouncement=isAnnouncement(lastPlayback);lastPlayback=p;const announcement=isAnnouncement(p),panel=document.querySelector('.screen-now');panel.classList.toggle('announcement-mode',announcement);if(wasAnnouncement!==announcement){panel.classList.remove('announcement-transition');void panel.offsetWidth;panel.classList.add('announcement-transition');}if(announcement){renderDedication(null);setScreenCover(playerLogo);$('playingLabel').textContent='CARLO.MES MUSIC STATION';$('title').textContent='Annuncio in corso';$('artist').textContent='';$('requestCard').querySelector('.eyebrow').textContent='TRA POCO';$('requester').textContent='La musica riprenderà al termine dell’annuncio.';$('requestCard').classList.remove('hidden');$('playerBrand').classList.add('hidden');updateProgress();return}$('requestCard').querySelector('.eyebrow').textContent='RICHIESTA DA';$('playerBrand').classList.toggle('hidden',!p?.track_id);if(!p||!p.track_id){renderDedication(null);updateLyrics(null,0);$('bar').style.width='0%';$('elapsed').textContent='0:00';$('duration').textContent='0:00';setScreenCover(playerLogo);$('title').textContent='La tua serata, la tua musica';$('artist').textContent='In attesa della prossima canzone';$('requester').textContent='';$('requestCard').classList.add('hidden');$('playingLabel').textContent='CARLO.MES MUSIC STATION';return}setScreenCover(p.cover_url||playerLogo);$('title').textContent=formatScreenTitle(p.title)||'Musica in riproduzione';$('artist').textContent=formatRequester(p.artist);if(previousTrackId!==p.track_id&&!wasAnnouncement)animateTrackMeta();$('requester').textContent=formatRequester(p.requester);if(p.priority&&p.requester)addPriorityCrown($('requester'));$('playingLabel').textContent=p.requester?'ORA IN RIPRODUZIONE':'MUSICA DI RISERVA';updateProgress()}
 const CONNECTION_GRACE=60000;
 function updateConnection(){
  connected=lastGoodRead>0&&Date.now()-lastGoodRead<=CONNECTION_GRACE&&lastHeartbeat>0&&Date.now()-lastHeartbeat<=CONNECTION_GRACE;
@@ -254,16 +283,17 @@ let lyricKey='',lyricRows=[],lyricGeneration=0,lyricIndex=-2;
 const lyricCache=new Map();let lyricScrollAnimation=null,lyricLoading=false;
 function parseLrc(raw){const rows=[];const offset=Number(String(raw||'').match(/\[offset:([+-]?\d+)\]/i)?.[1]||0);for(const line of String(raw||'').split(/\r?\n/)){const tags=[...line.matchAll(/\[(\d+):(\d{2}(?:\.\d+)?)\]/g)];const value=line.replace(/\[\d+:\d{2}(?:\.\d+)?\]/g,'').trim();for(const t of tags)rows.push({ms:(Number(t[1])*60+Number(t[2]))*1000-offset,value});}return rows.filter(row=>row.value).sort((a,b)=>a.ms-b.ms)}
 
-function updateLyrics(p,elapsed){
+function updateLyrics(p,elapsed,dedicationVisible=false){
  elapsed+=1400; // Compensate lyrics display latency only
  const panel=document.querySelector('.screen-main');
- if(!p?.track_id||isAnnouncement(p)||!!p.dedication_text||!connected){panel.classList.remove('lyrics-visible','lyrics-mode');return}
+ if(!p?.track_id||isAnnouncement(p)||!connected){panel.classList.remove('lyrics-visible','lyrics-mode');return}
  const key=p.track_id;
  if(key!==lyricKey){lyricKey=key;lyricRows=[];lyricIndex=-2;lyricLoading=false;const generation=++lyricGeneration;panel.classList.remove('lyrics-visible','lyrics-mode');
  if(lyricCache.has(key))lyricRows=lyricCache.get(key);
  else {lyricLoading=true;const params=new URLSearchParams({track_name:p.title||'',artist_name:(p.artist||'').split(', ')[0],duration:String(Math.round((p.duration_ms||0)/1000))});
  fetch('https://lrclib.net/api/get?'+params,{signal:AbortSignal.timeout(7000)}).then(async response=>{if(!response.ok)return [];const data=await response.json();if(!Number.isFinite(Number(data.duration))||Math.abs(Number(data.duration)-Number(p.duration_ms)/1000)>2)return [];return parseLrc(data.syncedLyrics)}).then(rows=>{if(lyricCache.size>=80)lyricCache.delete(lyricCache.keys().next().value);lyricCache.set(key,rows);if(generation===lyricGeneration){lyricRows=rows;lyricIndex=-2;lyricLoading=false}}).catch(()=>{if(generation===lyricGeneration){lyricLoading=false;lyricIndex=-2}});}
  }
+ if(dedicationVisible){if(lyricScrollAnimation){lyricScrollAnimation.cancel();lyricScrollAnimation=null}lyricIndex=-2;panel.classList.remove('lyrics-visible','lyrics-mode');return}
  if(!lyricRows.some(row=>row.value)){if(lyricScrollAnimation){lyricScrollAnimation.cancel();lyricScrollAnimation=null}lyricIndex=-2;$('lyricCurrent').textContent=lyricLoading?'Ricerca del testo…':'Testo non disponibile per questo brano.';$('lyricNext').textContent=lyricLoading?'':'La visualizzazione riprenderà con il prossimo brano dotato di testo.';$('lyricIncoming').textContent='';panel.classList.add('lyrics-mode');panel.classList.toggle('lyrics-visible',elapsed-1400<(p.duration_ms||Infinity));return}
  let i=-1;while(i+1<lyricRows.length&&lyricRows[i+1].ms<=elapsed)i++;
  if(i!==lyricIndex){
@@ -284,10 +314,13 @@ function updateLyrics(p,elapsed){
 
 function updateProgress(){updateQueueEta();
  updateConnection();
- if(!lastPlayback?.track_id&&!isAnnouncement(lastPlayback)){updateLyrics(null,0);return;}
+ if(!lastPlayback?.track_id&&!isAnnouncement(lastPlayback)){renderDedication(null);updateLyrics(null,0);return;}
  let elapsed=lastPlayback.position_ms||0;
  if(lastPlayback.playing&&lastPlayback.updated_at)elapsed+=Math.max(0,Date.now()-Date.parse(lastPlayback.updated_at));
- const duration=lastPlayback.duration_ms||0;elapsed=Math.min(duration,elapsed);updateLyrics(lastPlayback,elapsed);
+ const duration=lastPlayback.duration_ms||0;elapsed=Math.min(duration,elapsed);
+ const dedicationVisible=renderDedication(isAnnouncement(lastPlayback)?null:lastPlayback,elapsed);
+ if(!isAnnouncement(lastPlayback))$('requestCard').classList.toggle('hidden',!lastPlayback.requester||dedicationVisible);
+ updateLyrics(lastPlayback,elapsed,dedicationVisible);
  $('bar').style.width=(duration?100*elapsed/duration:0)+'%';$('elapsed').textContent=fmt(elapsed);$('duration').textContent=fmt(duration);
 }
 let readingPlayback=false,idleSince=0;
