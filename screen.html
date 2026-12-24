@@ -147,8 +147,12 @@ body{background:radial-gradient(ellipse at 8% 18%,#2b5c704f,transparent 48%),rad
 
 /* Five-second dedication-to-lyrics morph. Only composited transforms and opacity animate. */
 .screen .cover-stage .dedication-ghost{position:absolute!important;inset:auto;z-index:3;pointer-events:none;animation:none!important;transition:none!important;visibility:visible!important;margin:0!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important}
-.screen #cover.dedication-cover-moving{will-change:transform}
-.screen .dedication-morphing #lyricsSlot{will-change:opacity}
+.screen #cover{will-change:transform}
+.screen .screen-now .player-meta,.screen .screen-now>div:last-child{will-change:transform}
+.screen .dedication-morphing #lyricsSlot,.screen .dedication-morphing #requestCard{will-change:opacity}
+.screen .dedication-morphing #lyricsPanel{transition:none!important}
+.screen .cover-stage .dedication-ghost{box-sizing:border-box!important;transform:none!important;will-change:opacity}
+
 </style></head><body><div class="music-float-bg" aria-hidden="true"><span style="--x:7%;--y:4%;--size:30px;--dx:8px;--dy:-12px;--rot:8deg;--duration:12s;--delay:-0s;--note-color:#92c9de">♫</span><span style="--x:44%;--y:57%;--size:47px;--dx:-9px;--dy:-13px;--rot:-9deg;--duration:13s;--delay:-3s;--note-color:#65b89f">♪</span><span style="--x:81%;--y:14%;--size:64px;--dx:10px;--dy:-14px;--rot:10deg;--duration:14s;--delay:-6s;--note-color:#628cc4">♬</span><span style="--x:21%;--y:67%;--size:81px;--dx:-11px;--dy:-15px;--rot:-11deg;--duration:15s;--delay:-9s;--note-color:#92c9de">♩</span><span style="--x:58%;--y:24%;--size:40px;--dx:12px;--dy:-16px;--rot:12deg;--duration:16s;--delay:-12s;--note-color:#65b89f">♫</span><span style="--x:95%;--y:77%;--size:57px;--dx:-13px;--dy:-17px;--rot:-13deg;--duration:17s;--delay:-15s;--note-color:#628cc4">♪</span><span style="--x:35%;--y:34%;--size:74px;--dx:14px;--dy:-18px;--rot:14deg;--duration:18s;--delay:-18s;--note-color:#92c9de">♬</span><span style="--x:72%;--y:87%;--size:33px;--dx:-15px;--dy:-19px;--rot:-15deg;--duration:19s;--delay:-2s;--note-color:#65b89f">♩</span><span style="--x:12%;--y:44%;--size:50px;--dx:16px;--dy:-20px;--rot:16deg;--duration:20s;--delay:-5s;--note-color:#628cc4">♫</span><span style="--x:49%;--y:1%;--size:67px;--dx:-17px;--dy:-21px;--rot:-17deg;--duration:21s;--delay:-8s;--note-color:#92c9de">♪</span><span style="--x:86%;--y:54%;--size:84px;--dx:18px;--dy:-22px;--rot:18deg;--duration:22s;--delay:-11s;--note-color:#65b89f">♬</span><span style="--x:26%;--y:11%;--size:43px;--dx:-19px;--dy:-23px;--rot:-8deg;--duration:12s;--delay:-14s;--note-color:#628cc4">♩</span><span style="--x:63%;--y:64%;--size:60px;--dx:20px;--dy:-24px;--rot:9deg;--duration:13s;--delay:-17s;--note-color:#92c9de">♫</span><span style="--x:3%;--y:21%;--size:77px;--dx:-21px;--dy:-25px;--rot:-10deg;--duration:14s;--delay:-1s;--note-color:#65b89f">♪</span><span style="--x:40%;--y:74%;--size:36px;--dx:22px;--dy:-26px;--rot:11deg;--duration:15s;--delay:-4s;--note-color:#628cc4">♬</span><span style="--x:77%;--y:31%;--size:53px;--dx:-23px;--dy:-27px;--rot:-12deg;--duration:16s;--delay:-7s;--note-color:#92c9de">♩</span><span style="--x:17%;--y:84%;--size:70px;--dx:24px;--dy:-28px;--rot:13deg;--duration:17s;--delay:-10s;--note-color:#65b89f">♫</span><span style="--x:54%;--y:41%;--size:87px;--dx:-8px;--dy:-29px;--rot:-14deg;--duration:18s;--delay:-13s;--note-color:#628cc4">♪</span><span style="--x:91%;--y:94%;--size:46px;--dx:9px;--dy:-30px;--rot:15deg;--duration:19s;--delay:-16s;--note-color:#92c9de">♬</span><span style="--x:31%;--y:51%;--size:63px;--dx:-10px;--dy:-12px;--rot:-16deg;--duration:20s;--delay:-0s;--note-color:#65b89f">♩</span><span style="--x:68%;--y:8%;--size:80px;--dx:11px;--dy:-13px;--rot:17deg;--duration:21s;--delay:-3s;--note-color:#628cc4">♫</span><span style="--x:8%;--y:61%;--size:39px;--dx:-12px;--dy:-14px;--rot:-18deg;--duration:22s;--delay:-6s;--note-color:#92c9de">♪</span><span style="--x:45%;--y:18%;--size:56px;--dx:13px;--dy:-15px;--rot:8deg;--duration:12s;--delay:-9s;--note-color:#65b89f">♬</span><span style="--x:82%;--y:71%;--size:73px;--dx:-14px;--dy:-16px;--rot:-9deg;--duration:13s;--delay:-12s;--note-color:#628cc4">♩</span></div><main class="screen"><header class="row between"><div class="brand"><span class="mark">♫</span><span>Carlo.Mes<small>MUSIC STATION</small></span></div><div class="screen-slogan">La tua musica. Le tue dediche.<br>La tua serata.</div><div class="screen-header-end"><span id="offline" class="chip hidden" role="status" aria-label="Regia non collegata" title="Regia non collegata"></span><time id="clock" class="screen-clock">--:--:--</time></div></header><section class="screen-main"><div class="screen-now"><section id="announcementCard" aria-live="polite"><div class="announcement-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l12 5V4L7 9H3zM7 15l2 5h3l-2-4M22 9v6"/></svg></div><span class="eyebrow">CARLO.MES MUSIC STATION</span><h1>Annuncio in corso</h1><p>Ancora qualche istante e torneremo ad ascoltare la tua musica!</p></section><div class="cover-stage"><img id="cover" draggable="false" class="cover-screen empty-cover" src="Logo%20sito%20nero.png?v=5377c393ba34" alt="Carlo.Mes Music Station"><div id="requestCard" class="request-card hidden"><span class="eyebrow">RICHIESTA DA</span><strong id="requester"></strong></div><section class="dedication-panel hidden" id="dedicationPanel" aria-live="polite" aria-label="Dedica speciale"><div class="dedication-glow"></div><div class="dedication-content"><div class="dedication-heading"><span class="dedication-heart">♥</span> UNA DEDICA SPECIALE</div><blockquote id="dedicationText" class="dedication-quote"></blockquote><div class="dedication-signature" id="dedicationFrom"></div></div></section></div><div id="lyricsSlot"><section id="lyricsPanel"><div class="lyric-line" id="lyricPrevious"></div><div id="lyricsViewport"><div id="lyricsScroll"><div class="lyric-line" id="lyricCurrent"></div><div class="lyric-line" id="lyricNext"></div><div class="lyric-line" id="lyricIncoming"></div></div></div><div class="lyric-line" id="lyricAfter"></div><div class="muted tiny" id="lyricRequester"></div></section></div><div class="player-meta"><div class="player-meta-text"><span class="eyebrow" id="playingLabel">ORA IN RIPRODUZIONE</span><h1 class="screen-title" id="title">La tua serata, la tua musica</h1><div id="artist" class="muted">In attesa della prossima canzone</div></div><img id="playerBrand" class="hidden" src="Logo%20sito%20nero.png?v=5377c393ba34" draggable="false" alt="Carlo.Mes Music Station"></div><div style="width:min(100%,560px)"><div class="progress"><div id="bar"></div></div><div class="row between muted tiny" style="padding-top:9px"><span id="elapsed">0:00</span><span id="duration">0:00</span></div></div></div><div class="screen-right"><div class="card screen-top"><div><h2 class="section-title" style="margin-bottom:5px">Scegli la prossima canzone!</h2><p class="muted" style="margin:0">Scansiona il QR e invia la tua richiesta con una dedica.</p><div class="queue-pill"><strong id="countSongs">0</strong><span id="countSongsLabel">Canzoni in coda</span></div></div><div id="qrcode" class="qr"></div></div><div class="card screen-list" id="queuePanel"><div class="eyebrow">PROSSIME RICHIESTE</div><div id="queue" style="margin-top:10px"><p class="muted">In attesa delle richieste...</p></div></div></div></section></main><script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="common.js?v=case1"></script><script>
 new QRCode($('qrcode'),{text:CONFIG.siteBase,width:360,height:360,colorDark:'#101418',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});let lastPlayback=null;let rows=[];let refreshing=false;let lastGoodRead=0;let lastHeartbeat=0;let connected=false;
 function formatScreenTitle(value){return String(value??'').trim().toLocaleLowerCase('it-IT').replace(/\p{L}/u,letter=>letter.toLocaleUpperCase('it-IT'))}
@@ -188,7 +192,7 @@ async function renderQueue(){
 }
 
 const DEDICATION_DISPLAY_MS=30000,DEDICATION_FADE_MS=5000;
-let shownDedicationKey='',dedicationExpired=false,dedicationMorphPending=null,dedicationMorph=null;
+let shownDedicationKey='',dedicationExpired=false,dedicationMorphPending=null,dedicationMorph=null,dedicationBoundaryFrame=0;
 function fitDedication(){
  const panel=$('dedicationPanel'),quote=$('dedicationText'),cover=$('cover'),stage=panel.parentElement;
  if(panel.classList.contains('hidden'))return;
@@ -205,8 +209,9 @@ function dedicationKey(p){
   ?JSON.stringify([p.track_id,p.eta_request_id||'',p.dedication_text,p.requester||'',!!p.priority]):'';
 }
 function clearDedicationMorph(){
- dedicationMorphPending=null;
+ cancelAnimationFrame(dedicationBoundaryFrame);dedicationBoundaryFrame=0;dedicationMorphPending=null;
  if(dedicationMorph){
+  cancelAnimationFrame(dedicationMorph.frame);
   for(const animation of dedicationMorph.animations)animation.cancel();
   dedicationMorph.ghost?.remove();
   dedicationMorph=null;
@@ -238,57 +243,117 @@ function renderDedication(p,elapsed=0){
   }
  }
  if(!key||dedicationExpired){panel.classList.add('hidden');return false}
- if(elapsed<DEDICATION_DISPLAY_MS)return true;
+ if(elapsed<DEDICATION_DISPLAY_MS){armDedicationBoundary(elapsed);return true}
  // Commit the final layout once at second 30. Seconds 30–35 are visual interpolation only.
  if(elapsed<DEDICATION_DISPLAY_MS+DEDICATION_FADE_MS&&connected&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof panel.animate==='function'){
   dedicationMorphPending=captureDedicationMorph(panel);
+  // Suppress secondary CSS transitions before committing the new layout, not after measuring it.
+  document.querySelector('.screen-main').classList.add('dedication-morphing');
  }
  dedicationExpired=true;panel.classList.add('hidden');panel.classList.remove('dedication-appear');
  return false;
+}
+// Match the exact playback boundary on a display frame rather than the 100 ms status timer.
+function currentDedicationElapsed(){
+ const p=lastPlayback;if(!p?.track_id)return 0;
+ const stamp=Date.parse(p.updated_at),pos=Math.max(0,Number(p.position_ms)||0);
+ return Math.min(Number(p.duration_ms)||Infinity,pos+(p.playing&&Number.isFinite(stamp)?Math.max(0,Date.now()-stamp):0));
+}
+function armDedicationBoundary(elapsed){
+ if(dedicationBoundaryFrame||elapsed<DEDICATION_DISPLAY_MS-350||!lastPlayback?.playing||!connected||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const key=shownDedicationKey;
+ const tick=()=>{
+  dedicationBoundaryFrame=0;
+  if(key!==shownDedicationKey||dedicationExpired||!connected||!lastPlayback?.playing||dedicationKey(lastPlayback)!==key)return;
+  if(currentDedicationElapsed()>=DEDICATION_DISPLAY_MS){updateProgress();return}
+  if(currentDedicationElapsed()>=DEDICATION_DISPLAY_MS-500)dedicationBoundaryFrame=requestAnimationFrame(tick);
+ };
+ dedicationBoundaryFrame=requestAnimationFrame(tick);
+}
+// Smooth acceleration/deceleration over the first and last half second; constant velocity in between.
+// The integral of a smoothstep velocity yields zero velocity at both endpoints, without a sudden stop.
+function dedicationEasedTime(time){
+ const p=Math.max(0,Math.min(1,time/DEDICATION_FADE_MS)),r=.1;
+ const ramp=x=>r*(x*x*x-.5*x*x*x*x)/(1-r);
+ const eased=p<r?ramp(p/r):p>1-r?1-ramp((1-p)/r):(p-r/2)/(1-r);
+ return Math.max(0,Math.min(DEDICATION_FADE_MS,eased*DEDICATION_FADE_MS));
+}
+function paintDedicationMorph(morph,time){
+ const frameTime=dedicationEasedTime(time);
+ for(const animation of morph.animations)animation.currentTime=frameTime;
+}
+function tickDedicationMorph(now){
+ const morph=dedicationMorph;if(!morph)return;
+ morph.frame=0;
+ if(morph.finishing){clearDedicationMorph();return}
+ const dt=Math.max(0,now-morph.lastFrame);morph.lastFrame=now;
+ const target=Math.max(0,Math.min(DEDICATION_FADE_MS,morph.anchorTime+(morph.playing?Math.max(0,now-morph.anchorStamp):0)));
+ if(morph.playing){
+  // Slew heartbeat corrections instead of seeking the animation and producing a visible jump.
+  const predicted=morph.time+dt;
+  const correction=Math.max(-dt*.35,Math.min(dt*.35,target-predicted));
+  morph.time=Math.max(morph.time,Math.min(DEDICATION_FADE_MS,predicted+correction));
+ }else{
+  // Freeze precisely when paused, no independent animation clock.
+  morph.time=Math.max(0,Math.min(DEDICATION_FADE_MS,morph.time));
+ }
+ // Media time controls the duration; the eased last half-second makes the final correction negligible.
+ if(target>=DEDICATION_FADE_MS&&morph.playing)morph.time=DEDICATION_FADE_MS;
+ paintDedicationMorph(morph,morph.time);
+ if(morph.time>=DEDICATION_FADE_MS){
+  // Keep the fully rendered endpoint through a paint before removing the temporary layers.
+  morph.finishing=true;
+  morph.frame=requestAnimationFrame(()=>{if(dedicationMorph===morph)morph.frame=requestAnimationFrame(()=>{if(dedicationMorph===morph)clearDedicationMorph()})});
+ }else if(morph.playing)morph.frame=requestAnimationFrame(tickDedicationMorph);
 }
 function startDedicationMorph(elapsed,playing){
  const snapshot=dedicationMorphPending;if(!snapshot)return;
  dedicationMorphPending=null;
  const main=document.querySelector('.screen-main'),stage=$('cover').parentElement;
- if(!main.classList.contains('lyrics-mode'))return;
+ if(!main.classList.contains('lyrics-mode')){main.classList.remove('dedication-morphing');return}
  const {ghost,rect,positions}=snapshot,stageRect=stage.getBoundingClientRect(),animations=[];
- dedicationMorph={ghost,animations};
+ const now=performance.now(),time=Math.max(0,Math.min(DEDICATION_FADE_MS,elapsed-DEDICATION_DISPLAY_MS));
+ const morph={ghost,animations,frame:0,time,anchorTime:time,anchorStamp:now,lastFrame:now,playing:!!playing,finishing:false};
+ dedicationMorph=morph;
  main.classList.add('dedication-morphing');
  $('cover').classList.add('dedication-cover-moving');
  const animate=(node,frames)=>{
   if(!node||typeof node.animate!=='function')return;
   const animation=node.animate(frames,{duration:DEDICATION_FADE_MS,easing:'linear',fill:'both'});
-  animation.currentTime=Math.max(0,Math.min(DEDICATION_FADE_MS,elapsed-DEDICATION_DISPLAY_MS));
-  if(!playing)animation.pause();
+  animation.pause();animation.currentTime=dedicationEasedTime(time);
   animations.push(animation);
  };
- // The cover retains its square aspect ratio; no stretch, blur or repeated reflow during movement.
- for(const {node,rect:old} of positions){
-  const next=node.getBoundingClientRect();if(!old.width||!old.height||!next.width||!next.height)continue;
-  const isCover=node===$('cover');
-  const sx=old.width/next.width,sy=isCover?sx:old.height/next.height;
-  const dx=old.left-next.left+(isCover?(old.width-next.width*sx)/2:0);
-  const dy=old.top-next.top+(isCover?(old.height-next.height*sy)/2:0);
-  if(Math.abs(dx)+Math.abs(dy)+Math.abs(sx-1)*100+Math.abs(sy-1)*100<.2)continue;
-  animate(node,[{transformOrigin:'top left',transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'},{transformOrigin:'top left',transform:'none'}]);
+ // Capture all target boxes before applying transforms; do not interleave measuring and animating.
+ const targets=positions.map(item=>({...item,next:item.node.getBoundingClientRect()}));
+ for(const {node,rect:old,next} of targets){
+  if(!old.width||!old.height||!next.width||!next.height)continue;
+  const sx=old.width/next.width,sy=old.height/next.height;
+  const dx=old.left-next.left,dy=old.top-next.top;
+  if(Math.abs(dx)+Math.abs(dy)+Math.abs(sx-1)*100+Math.abs(sy-1)*100<.01)continue;
+  animate(node,[{transformOrigin:'top left',transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+sx+','+sy+')'},{transformOrigin:'top left',transform:'translate3d(0,0,0) scale(1,1)'}]);
  }
  if(rect.width&&rect.height){
-  for(const [name,value] of Object.entries({left:(rect.left-stageRect.left)+'px',top:(rect.top-stageRect.top)+'px',width:rect.width+'px',height:rect.height+'px','max-width':'none','max-height':'none','min-width':'0','min-height':'0'}))ghost.style.setProperty(name,value,'important');
+  for(const [name,value] of Object.entries({left:(rect.left-stageRect.left-stage.clientLeft+stage.scrollLeft)+'px',top:(rect.top-stageRect.top-stage.clientTop+stage.scrollTop)+'px',width:rect.width+'px',height:rect.height+'px',right:'auto',bottom:'auto','max-width':'none','max-height':'none','min-width':'0','min-height':'0'}))ghost.style.setProperty(name,value,'important');
   stage.append(ghost);animate(ghost,[{opacity:1},{opacity:0}]);
  }
  for(const node of [$('requestCard'),$('lyricsSlot')]){
   if(node&&!node.classList.contains('hidden')&&node.getClientRects().length)animate(node,[{opacity:0},{opacity:1}]);
  }
+ paintDedicationMorph(morph,time);
+ if(playing)morph.frame=requestAnimationFrame(tickDedicationMorph);
 }
 function syncDedicationMorph(elapsed,playing){
- if(!dedicationMorph)return;
- if(elapsed<DEDICATION_DISPLAY_MS||elapsed>=DEDICATION_DISPLAY_MS+DEDICATION_FADE_MS){clearDedicationMorph();return}
- const t=Math.max(0,elapsed-DEDICATION_DISPLAY_MS);
- for(const animation of dedicationMorph.animations){
-  if(playing&&animation.playState==='paused')animation.play();
-  else if(!playing&&animation.playState==='running')animation.pause();
-  if(Math.abs(Number(animation.currentTime??0)-t)>220)animation.currentTime=t;
- }
+ const morph=dedicationMorph;if(!morph||morph.finishing)return;
+ if(elapsed<DEDICATION_DISPLAY_MS){clearDedicationMorph();return}
+ const now=performance.now(),time=Math.max(0,Math.min(DEDICATION_FADE_MS,elapsed-DEDICATION_DISPLAY_MS));
+ const wasPlaying=morph.playing;
+ morph.anchorTime=time;morph.anchorStamp=now;morph.playing=!!playing;
+ if(wasPlaying&&!playing){cancelAnimationFrame(morph.frame);morph.frame=0}
+ if(!wasPlaying&&playing)morph.lastFrame=now;
+ if(time>=DEDICATION_FADE_MS){
+  morph.time=DEDICATION_FADE_MS;paintDedicationMorph(morph,morph.time);
+  if(!morph.frame)morph.frame=requestAnimationFrame(tickDedicationMorph);
+ }else if(playing&&!morph.frame)morph.frame=requestAnimationFrame(tickDedicationMorph);
 }
 window.addEventListener('resize',()=>{if(dedicationMorph)clearDedicationMorph()});
 const playerLogo='Logo%20sito%20nero.png?v=5377c393ba34';
